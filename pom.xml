@@ -28,6 +28,10 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
+		<property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://localhost:5432/mydb"/>
+		<property name="jakarta.persistence.jdbc.user" value="postgres"/>
+		<property name="jakarta.persistence.jdbc.password" value="secret"/>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -60,8 +64,8 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-	</dependencies>
 
+	</dependencies>
 	<build>
 		<plugins>
 			<plugin>
@@ -70,5 +74,5 @@
 			</plugin>
 		</plugins>
 	</build>
-
 </project>
+
