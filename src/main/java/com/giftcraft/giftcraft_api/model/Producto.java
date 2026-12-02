@@ -99,4 +99,5 @@ public class Producto {
     public void setColores(String colores) {
         this.colores = colores;
     }
+
 }

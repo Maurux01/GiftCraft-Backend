@@ -1,6 +1,10 @@
 package com.giftcraft.giftcraft_api.service;
 
+import com.giftcraft.giftcraft_api.dto.ProductoRequest;
 import com.giftcraft.giftcraft_api.dto.ProductoResponse;
+import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
+import com.giftcraft.giftcraft_api.excepction.ReglaDeNegocioException;
+import com.giftcraft.giftcraft_api.model.Producto;
 import com.giftcraft.giftcraft_api.repository.ProductoRepository;
 import org.springframework.stereotype.Service;
 
@@ -23,8 +27,6 @@ public class ProductoService {
     }
 
     public ProductoResponse crear(ProductoRequest datos) {
-        Categoria categoria = obtenerCategoria(datos.categoriaId());
-        Producto producto = datos.aEntidad(categoria);
         validar(producto);
         producto.setId(null);
         return ProductoResponse.desdeEntidad(productoRepository.save(producto));
@@ -33,12 +35,10 @@ public class ProductoService {
     public ProductoResponse actualizar(Long id, ProductoRequest datos) {
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Producto", id));
-        Categoria categoria = obtenerCategoria(datos.categoriaId());
 
-        producto.setNombre(datos.nombre());
+        producto.setNombre_producto(datos.nombre());
         producto.setDescripcion(datos.descripcion());
         producto.setPrecio(datos.precio());
-        producto.setCategoria(categoria);
         validar(producto);
 
         return ProductoResponse.desdeEntidad(productoRepository.save(producto));
@@ -51,19 +51,11 @@ public class ProductoService {
         productoRepository.deleteById(id);
     }
 
-    private Categoria obtenerCategoria(Long id) {
-        if (id == null) {
-            throw new ReglaDeNegocioException("La categoría es obligatoria");
-        }
-        return categoriaRepository.findById(id)
-                .orElseThrow(() -> new ReglaDeNegocioException("La categoría con id " + id + " no existe"));
-    }
-
     private void validar(Producto producto) {
-        if (producto.getNombre() == null || producto.getNombre().isBlank()) {
+        if (producto.getNombre_producto() == null || producto.getNombre_producto().isBlank()) {
             throw new ReglaDeNegocioException("El nombre del producto es obligatorio");
         }
-        if (producto.getNombre().length() > LONGITUD_MAXIMA_NOMBRE) {
+        if (producto.getNombre_producto().length() > LONGITUD_MAXIMA_NOMBRE) {
             throw new ReglaDeNegocioException("El nombre del producto no puede superar los "
                     + LONGITUD_MAXIMA_NOMBRE + " caracteres");
         }
