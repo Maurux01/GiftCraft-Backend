@@ -10,60 +10,60 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 @Entity
-@Table(name = "detalle_pedido")
-public class DetallePedido {
+@Table(name = "pedidos")
+public class Pedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "detalle_id")
+    @Column(name = "pedido_id")
     private Integer id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "pedido_id", nullable = false)
-    private Pedido pedido;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "producto_id", nullable = false)
-    private Producto producto;
-    @Column(nullable = false)
-    private int cantidad;
-    @Column(nullable = false, length = 7)
-    private String color;
-    @Column(name = "tamano", nullable = false, length = 1)
-    private String tamanio;
-    @Column(name = "precio_unitario", nullable = false, precision = 10, scale = 2)
-    private BigDecimal precioUnitario;
-    protected DetallePedido() {
+    @JoinColumn(name = "user_id", nullable = false)
+    private Usuario usuario;
+    @Column(name = "ciudad_envio", nullable = false, columnDefinition = "text")
+    private String ciudadEnvio;
+    @Column(name = "direccion_envio", nullable = false, columnDefinition = "text")
+    private String direccionEnvio;
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal subtotal;
+    @Column(name = "costo_envio", nullable = false, precision = 10, scale = 2)
+    private BigDecimal costoEnvio;
+    @Column(name = "total_pedido", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalPedido;
+    protected Pedido() {
     }
-    public DetallePedido(Pedido pedido, Producto producto, int cantidad,
-                         tring color, String tamanio) {
-        this.pedido = pedido;
-        this.producto = producto;
-        this.cantidad = cantidad;
-        this.color = color;
-        this.tamanio = tamanio;
-        this.precioUnitario = producto.getPrecio();
+    public Pedido(Usuario usuario, String ciudad, String direccion) {
+        this.usuario = usuario;
+        actualizarEnvio(ciudad, direccion);
     }
-    public BigDecimal getSubtotal() {
-        return precioUnitario.multiply(BigDecimal.valueOf(cantidad));
+    public void actualizarEnvio(String ciudad, String direccion) {
+        this.ciudadEnvio = ciudad;
+        this.direccionEnvio = direccion;
+    }
+    public void asignarTotales(BigDecimal subtotal, BigDecimal costoEnvio) {
+        this.subtotal = subtotal;
+        this.costoEnvio = costoEnvio;
+        this.totalPedido = subtotal.add(costoEnvio);
     }
     public Integer getId() {
         return id;
     }
-    public Producto getProducto() {
-        return producto;
+    public Usuario getUsuario() {
+        return usuario;
     }
-    public int getCantidad() {
-        return cantidad;
+    public String getCiudadEnvio() {
+        return ciudadEnvio;
     }
-    public String getColor() {
-        return color;
+    public String getDireccionEnvio() {
+        return direccionEnvio;
     }
-    public String getTamanio() {
-        return tamanio;
+    public BigDecimal getSubtotal() {
+        return subtotal;
     }
-    public BigDecimal getPrecioUnitario() {
-        return precioUnitario;
+    public BigDecimal getCostoEnvio() {
+        return costoEnvio;
     }
-
-    public Object getNombre() {
-        return null;
+    public BigDecimal getTotalPedido() {
+        return totalPedido;
     }
 }
+
