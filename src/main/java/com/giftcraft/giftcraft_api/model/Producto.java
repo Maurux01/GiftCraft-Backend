@@ -1,103 +1,70 @@
 package com.giftcraft.giftcraft_api.model;
+import java.math.BigDecimal;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.*;
-
-
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 @Entity
-@Table(name="Producto")
-
+@Table(name = "productos")
 public class Producto {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-
-    private Long id_producto;
-    private String nombre_producto;
+    @Column(name = "producto_id")
+    private Integer id;
+    @Column(name = "nombre_producto", nullable = false, length = 50)
+    private String nombre;
+    @Column(nullable = false, length = 10)
     private String categoria;
+    @Column(nullable = false, length = 100)
     private String descripcion;
-    private double  precio;
-    private String  colores;
-    private String  tamanos;
-    private String  imagen;
-
-    //constructor vacio
-    public Producto() {
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal precio;
+    @Column(nullable = false, columnDefinition = "text")
+    private String colores;
+    @Column(nullable = false, length = 20)
+    private String tamanos;
+    @Column(nullable = false, columnDefinition = "text")
+    private String imagen;
+    protected Producto() {
     }
-    //constructor con todo
-    public Producto(Long id_producto, String nombre_producto, String categoria, String descripcion, double precio, String tamanos, String colores, String imagen) {
-        this.id_producto = id_producto;
-        this.nombre_producto = nombre_producto;
+    public Producto(String nombre, String categoria, String descripcion, BigDecimal precio,
+                    String colores, String tamanos, String imagen) {
+        actualizar(nombre, categoria, descripcion, precio, colores, tamanos, imagen);
+    }
+    public void actualizar(String nombre, String categoria, String descripcion, BigDecimal precio,
+                           String colores, String tamanos, String imagen) {
+        this.nombre = nombre;
         this.categoria = categoria;
         this.descripcion = descripcion;
         this.precio = precio;
-        this.tamanos = tamanos;
         this.colores = colores;
+        this.tamanos = tamanos;
         this.imagen = imagen;
     }
-
-    //getters
-    public String getImagen() {
-        return imagen;
+    public Integer getId() {
+        return id;
     }
-
-    public String getTamanos() {
-        return tamanos;
+    public String getNombre() {
+        return nombre;
     }
-
-    public Long getId_producto() {
-        return id_producto;
-    }
-
-    public String getNombre_producto() {
-        return nombre_producto;
-    }
-
     public String getCategoria() {
         return categoria;
     }
-
     public String getDescripcion() {
         return descripcion;
     }
-
-    public double getPrecio() {
+    public BigDecimal getPrecio() {
         return precio;
     }
-
     public String getColores() {
         return colores;
     }
-
-    // setters
-    public void setId_producto(Long id_producto) {
-        this.id_producto = id_producto;
+    public String getTamanos() {
+        return tamanos;
     }
-
-    public void setNombre_producto(String nombre_producto) {
-        this.nombre_producto = nombre_producto;
+    public String getImagen() {
+        return imagen;
     }
-
-    public void setDescripcion(String descripcion) {
-        this.descripcion = descripcion;
-    }
-
-    public void setCategoria(String categoria) {
-        this.categoria = categoria;
-    }
-
-    public void setPrecio(double precio) {
-        this.precio = precio;
-    }
-
-    public void setTamanos(String tamanos) {
-        this.tamanos = tamanos;
-    }
-
-    public void setImagen(String imagen) {
-        this.imagen = imagen;
-    }
-
-    public void setColores(String colores) {
-        this.colores = colores;
-    }
-
 }

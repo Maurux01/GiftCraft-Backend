@@ -11,7 +11,7 @@ import java.util.List;
 @Entity
 
 @Table(name = "categorias")
-public class Categoria {
+public class DetallePedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -24,7 +24,7 @@ public class Categoria {
 
     private List<Producto> productos = new ArrayList<>();
 
-    public Categoria() {
+    public DetallePedido() {
     }
 
     public Long getId() {

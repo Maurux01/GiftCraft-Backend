@@ -1,69 +1,64 @@
 package com.giftcraft.giftcraft_api.service;
-
+import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
 import com.giftcraft.giftcraft_api.dto.ProductoRequest;
 import com.giftcraft.giftcraft_api.dto.ProductoResponse;
-import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
-import com.giftcraft.giftcraft_api.excepction.ReglaDeNegocioException;
+import com.giftcraft.giftcraft_api.error.ConflictoException;
+import com.giftcraft.giftcraft_api.error.RecursoNoEncontradoException;
 import com.giftcraft.giftcraft_api.model.Producto;
+import com.giftcraft.giftcraft_api.repository.DetallePedidoRepository;
 import com.giftcraft.giftcraft_api.repository.ProductoRepository;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-
 @Service
 public class ProductoService {
-    private static final int LONGITUD_MAXIMA_NOMBRE=60;
-    private final ProductoRepository productoRepository;
-
-    public ProductoService(ProductoRepository productoRepository) {
-        this.productoRepository = productoRepository;
+    private final ProductoRepository productos;
+    private final DetallePedidoRepository detalles;
+    public ProductoService(ProductoRepository productos, DetallePedidoRepository detalles) {
+        this.productos = productos;
+        this.detalles = detalles;
     }
-    public List<ProductoResponse> listar(){
-        return productoRepository.findAll().stream().map(ProductoResponse::desdeEntidad).toList();
+    public List<ProductoResponse> listar() {
+        return productos.findAll().stream().map(this::aRespuesta).toList();
     }
-    public ProductoResponse buscarPorId(Long id) {
-        return ProductoResponse.desdeEntidad(productoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Producto", id)));
+    public ProductoResponse consultar(Integer id) {
+        return aRespuesta(obtener(id));
     }
-
     public ProductoResponse crear(ProductoRequest datos) {
-        validar(producto);
-        producto.setId(null);
-        return ProductoResponse.desdeEntidad(productoRepository.save(producto));
+        Producto producto = new Producto(datos.nombre().trim(),
+                datos.categoria().toLowerCase(Locale.ROOT), datos.descripcion().trim(),
+                datos.precio(), unirColores(datos), unirTamanios(datos), datos.imagen().trim());
+        return aRespuesta(productos.save(producto));
     }
-
-    public ProductoResponse actualizar(Long id, ProductoRequest datos) {
-        Producto producto = productoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Producto", id));
-
-        producto.setNombre_producto(datos.nombre());
-        producto.setDescripcion(datos.descripcion());
-        producto.setPrecio(datos.precio());
-        validar(producto);
-
-        return ProductoResponse.desdeEntidad(productoRepository.save(producto));
+    public ProductoResponse actualizar(Integer id, ProductoRequest datos) {
+        Producto producto = obtener(id);
+        producto.actualizar(datos.nombre().trim(), datos.categoria().toLowerCase(Locale.ROOT),
+                datos.descripcion().trim(), datos.precio(), unirColores(datos),
+                unirTamanios(datos), datos.imagen().trim());
+        return aRespuesta(productos.save(producto));
     }
-
-    public void eliminar(Long id) {
-        if (!productoRepository.existsById(id)) {
-            throw new RecursoNoEncontradoException("Producto", id);
+    public void eliminar(Integer id) {
+        Producto producto = obtener(id);
+        if (detalles.existsByProductoId(id)) {
+            throw new ConflictoException("El producto hace parte de un pedido.");
         }
-        productoRepository.deleteById(id);
+        productos.delete(producto);
     }
-
-    private void validar(Producto producto) {
-        if (producto.getNombre_producto() == null || producto.getNombre_producto().isBlank()) {
-            throw new ReglaDeNegocioException("El nombre del producto es obligatorio");
-        }
-        if (producto.getNombre_producto().length() > LONGITUD_MAXIMA_NOMBRE) {
-            throw new ReglaDeNegocioException("El nombre del producto no puede superar los "
-                    + LONGITUD_MAXIMA_NOMBRE + " caracteres");
-        }
-        if (producto.getPrecio() <= 0) {
-            throw new ReglaDeNegocioException("El precio debe ser mayor que cero");
-        }
+    public Producto obtener(Integer id) {
+        return productos.findById(id).orElseThrow(
+                () -> new RecursoNoEncontradoException("Producto no encontrado: " + id));
+    }
+    private String unirColores(ProductoRequest datos) {
+        List<String> colores = datos.colores().stream()
+                .map(color -> color.toLowerCase(Locale.ROOT)).distinct().toList();
+        return String.join(",", colores);
+    }
+    private String unirTamanios(ProductoRequest datos) {
+        return String.join(",", datos.tamanios().stream().distinct().toList());
+    }
+    private ProductoResponse aRespuesta(Producto producto) {
+        return new ProductoResponse(producto.getId(), producto.getNombre(),
+                producto.getCategoria(), producto.getDescripcion(), producto.getPrecio(),
+                List.of(producto.getColores().split(",")),
+                List.of(producto.getTamanos().split(",")), producto.getImagen());
     }
 }
-
-
-

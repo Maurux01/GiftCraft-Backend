@@ -1,31 +1,23 @@
 package com.giftcraft.giftcraft_api.dto;
-
-import com.giftcraft.giftcraft_api.model.Categoria;
-import com.giftcraft.giftcraft_api.model.Producto;
+import java.math.BigDecimal;
+import java.util.List;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-
 public record ProductoRequest(
-        @NotBlank(message = "El nombre es obligatorio")
-        @Size(max = 60, message = "El nombre no puede pasar de 60 caracteres")
-        String nombre,
-
-        String descripcion,
-
-        @Positive(message = "El precio debe ser mayor que cero")
-        int precio,
-
-        @NotNull(message = "La categoría es obligatoria")
-        Long categoriaId) {
-
-    public Producto aEntidad(Categoria categoria) {
-        Producto producto = new Producto();
-        producto.setNombre_producto(nombre);
-        producto.setDescripcion(descripcion);
-        producto.setPrecio(precio);
-        producto.setCategoria(categoria);
-        return producto;
-    }
-}
+        @NotBlank @Size(max = 50) String nombre,
+        @NotBlank @Pattern(regexp = "(?i)Plantas|Animales",
+                message = "debe ser Plantas o Animales") String categoria,
+        @NotBlank @Size(max = 100) String descripcion,
+        @NotNull @Positive @Digits(integer = 8, fraction = 0,
+                message = "debe ser un entero de hasta 8 dígitos") BigDecimal precio,
+        @NotEmpty List<@NotNull @Pattern(regexp = "(?i)#[0-9a-f]{6}",
+                message = "debe ser un color HEX de 6 dígitos") String> colores,
+        @NotEmpty @Size(max = 3) List<@NotNull @Pattern(regexp = "[SML]",
+                message = "debe ser S, M o L") String> tamanios,
+        @NotBlank String imagen
+) {}
