@@ -1,4 +1,4 @@
-# GiftCraft API
+# GiftCraft API -Backend
 
 API REST para la gestión de una tienda de regalos personalizados. El servicio administra **productos**, **usuarios** y **pedidos**, valida las variantes disponibles (color y talla), calcula subtotales, costo de envío y total, y centraliza el manejo de errores.
 
