@@ -29,7 +29,13 @@ public class UsuarioService {
     public UsuarioResponse consultar(Integer id) {
         return aRespuesta(obtener(id));
     }
-
+    public UsuarioResponse login(String correo) {
+        String normalizado = normalizarCorreo(correo);
+        return usuarios.findByCorreo(normalizado)
+                .map(this::aRespuesta)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Correo no registrado: " + normalizado));
+    }
     public UsuarioResponse crear(UsuarioRequest datos) {
         String correo = normalizarCorreo(datos.correo());
         if (usuarios.existsByCorreo(correo)) {
