@@ -12,6 +12,7 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 - [Puesta en marcha](#puesta-en-marcha)
 - [Configuración](#configuración)
 - [API REST](#api-rest)
+- [Documentación interactiva (Swagger)](#documentación-interactiva-swagger)
 - [Ejemplos de uso](#ejemplos-de-uso)
 - [Manejo de errores](#manejo-de-errores)
 - [Reglas de negocio y validaciones](#reglas-de-negocio-y-validaciones)
@@ -26,10 +27,12 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 ## Características
 
 - CRUD de productos con categorías, colores, tallas, precio e imagen.
+- CRUD de usuarios con normalización y unicidad de correo electrónico.
+- Registro de usuarios (`/registro`) y login simplificado por correo (`/login`).
 - Gestión de pedidos con múltiples ítems y validación de variantes.
 - Cálculo automático de subtotal, envío y total por pedido.
 - Actualización de la dirección de envío y eliminación segura de pedidos.
-- Servicio de usuarios con normalización y unicidad de correo electrónico.
+- Documentación interactiva con OpenAPI/Swagger.
 - Validaciones declarativas con **Bean Validation**.
 - Respuestas de error consistentes mediante un `@RestControllerAdvice`.
 - Persistencia con **Spring Data JPA / Hibernate** sobre **PostgreSQL**.
@@ -46,6 +49,7 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 | Persistencia | Spring Data JPA, Hibernate |
 | Base de datos | PostgreSQL |
 | Validación | Jakarta Bean Validation |
+| Documentación | springdoc-openapi 3.2.1 (Swagger UI) |
 | Build | Maven Wrapper (`mvnw` / `mvnw.cmd`) |
 | Pruebas | JUnit 5, Spring Boot Test |
 
@@ -194,11 +198,67 @@ Base URL: `http://localhost:8080`
 
 ### Usuarios
 
-La lógica de negocio ya está implementada en `UsuarioService` (listar, consultar, crear, actualizar, eliminar, normalizar correo y detectar duplicados), pero **`UsuarioController` todavía no expone endpoints HTTP**.
+| Método | Endpoint | Descripción | Respuestas |
+| --- | --- | --- | --- |
+| `GET` | `/api/usuarios` | Lista todos los usuarios. | `200 OK` |
+| `GET` | `/api/usuarios/{id}` | Consulta un usuario por ID. | `200 OK`, `404 Not Found` |
+| `POST` | `/api/usuarios` | Crea un usuario. | `201 Created` + cabecera `Location` |
+| `POST` | `/registro` | Alias de `POST /api/usuarios` para registrar usuarios. | `201 Created` + cabecera `Location` |
+| `POST` | `/login` | login simplificado: busca el usuario por correo (sin contraseña). | `200 OK`, `404 Not Found` |
+| `POST` | `/api/usuarios/login` | Alias de `/login`. | `200 OK`, `404 Not Found` |
+| `PUT` | `/api/usuarios/{id}` | Actualiza un usuario. | `200 OK`, `404 Not Found`, `409 Conflict` |
+| `DELETE` | `/api/usuarios/{id}` | Elimina un usuario. | `204 No Content`, `404 Not Found`, `409 Conflict` |
+
+Los repositorios extienden `JpaRepository`, por lo que ya incluyen las operaciones CRUD (`save`, `findById`, `findAll`, `delete`, `deleteById`, `existsById`, `count`) sobre PostgreSQL. Métodos adicionales: `findByCorreo`, `existsByCorreo`, `existsByCorreoAndIdNot`, `findByPedidoIdOrderById` y `existsByProductoId`.
+
+---
+
+## Documentación interactiva (Swagger)
+
+Con la aplicación en ejecución:
+
+- Swagger UI: `http://localhost:8080/swagger-ui.html` (redirige a `/swagger-ui/index.html`).
+- Especificación JSON: `http://localhost:8080/v3/api-docs`.
+- Especificación YAML: `http://localhost:8080/v3/api-docs.yaml`.
+
+Si al iniciar desde el IDE aparece `Whitelabel Error Page` en esas rutas, usa **Reload All Maven Projects** y reinicia la aplicación: el proceso estaba usando un classpath sin las dependencias nuevas.
 
 ---
 
 ## Ejemplos de uso
+
+### Registrar un usuario
+
+```bash
+curl -i -X POST http://localhost:8080/registro \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Ana Pérez",
+    "telefono": "3001234567",
+    "correo": "ana@example.com"
+  }'
+```
+
+Respuesta `201 Created` (el `Location` apunta a `/api/usuarios/{id}`):
+
+```json
+{
+  "id": 1,
+  "nombre": "Ana Pérez",
+  "telefono": "3001234567",
+  "correo": "ana@example.com"
+}
+```
+
+### Iniciar sesión (simplificado)
+
+```bash
+curl -i -X POST http://localhost:8080/login \
+  -H "Content-Type: application/json" \
+  -d '{ "correo": "ana@example.com" }'
+```
+
+Respuesta `200 OK` con los datos del usuario. Si el correo no está registrado, devuelve `404 Not Found`. **Todavía no hay contraseña ni tokens**: ver la sección de mejoras pendientes.
 
 ### Crear un producto
 
@@ -307,7 +367,7 @@ Todas las excepciones controladas se convierten en una respuesta JSON con este f
 | Código | Situación |
 | --- | --- |
 | `400 Bad Request` | JSON inválido, campos que no pasan validación o regla de pedido incumplida. |
-| `404 Not Found` | Producto, usuario o pedido no encontrado. |
+| `404 Not Found` | Producto, usuario o pedido no encontrado, o correo no registrado en `/login`. |
 | `409 Conflict` | Correo duplicado, recurso asociado a otros registros o restricción de integridad. |
 
 Los errores sin detalles por campo devuelven `"campos": {}`.
@@ -333,6 +393,7 @@ Los errores sin detalles por campo devuelven `"campos": {}`.
 - `telefono`: obligatorio, exactamente 10 dígitos.
 - `correo`: obligatorio, formato de email válido, máximo 100 caracteres. Se normaliza a minúsculas y debe ser único.
 - No se puede eliminar un usuario que tiene pedidos registrados (`409 Conflict`).
+- `/login` solo valida que el correo exista (login simplificado, sin contraseña ni tokens).
 
 ### Pedidos
 
@@ -355,7 +416,7 @@ src/
 ├── main/
 │   ├── java/com/giftcraft/giftcraft_api/
 │   │   ├── GiftcraftApiApplication.java   # Punto de entrada Spring Boot
-│   │   ├── controller/                    # Endpoints REST
+│   │   ├── controller/                    # Endpoints REST (productos, pedidos, usuarios)
 │   │   ├── dto/                           # Records de request/response
 │   │   ├── excepction/                    # Excepciones y @RestControllerAdvice
 │   │   ├── model/                         # Entidades JPA
@@ -390,14 +451,19 @@ Actualmente existe una prueba de carga del contexto de Spring (`contextLoads`). 
 
 ## Estado actual y mejoras pendientes
 
-- [ ] Exponer los endpoints REST de usuarios en `UsuarioController`.
+Ya completado:
+
+- [x] Exponer los endpoints REST de usuarios en `UsuarioController` (CRUD, `/registro` y `/login` simplificado).
+- [x] Documentar la API con OpenAPI/Swagger (`http://localhost:8080/swagger-ui.html`).
+
+Pendiente:
+
 - [ ] Mover credenciales a variables de entorno o gestor de secretos.
 - [ ] Incorporar migraciones de esquema (Flyway/Liquibase) y evitar `ddl-auto=update` en producción.
 - [ ] Agregar perfil de pruebas con base de datos en memoria o Testcontainers.
 - [ ] Ampliar la cobertura de pruebas unitarias e integración.
-- [ ] Implementar autenticación/autorización si la API se expone públicamente.
+- [ ] Implementar autenticación/autorización real: `/login` solo valida el correo, sin contraseña ni tokens.
 - [ ] Añadir paginación y filtros en los listados.
-- [ ] Documentar la API con OpenAPI/Swagger.
 - [ ] Definir una licencia para el proyecto.
 
 ---
