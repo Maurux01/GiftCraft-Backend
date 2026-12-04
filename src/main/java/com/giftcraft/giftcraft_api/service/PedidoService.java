@@ -29,8 +29,7 @@ public class PedidoService {
     private final DetallePedidoRepository detalles;
     private final UsuarioService usuarios;
     private final ProductoService productos;
-    public PedidoService(PedidoRepository pedidos, DetallePedidoRepository detalles,
-                         UsuarioService usuarios, ProductoService productos) {
+    public PedidoService(PedidoRepository pedidos, DetallePedidoRepository detalles, UsuarioService usuarios, ProductoService productos) {
         this.pedidos = pedidos;
         this.detalles = detalles;
         this.usuarios = usuarios;
@@ -98,6 +97,10 @@ public class PedidoService {
             throw new PedidoInvalidoException("Variante no disponible: " + producto.getId());
         }
     }
+    private List<DetallePedido> detallesDe(Pedido pedido) {
+        return detalles.findByPedidoIdOrderById(pedido.getId());
+    }
+
     private Pedido obtener(Integer id) {
         return pedidos.findById(id).orElseThrow(
                 () -> new RecursoNoEncontradoException("Pedido no encontrado: " + id));
