@@ -1,5 +1,4 @@
 package com.giftcraft.giftcraft_api.excepction;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -9,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
 @RestControllerAdvice
 public class ManejadorDeErrores {
     public record ErrorApi(String mensaje, Map<String, String> campos) {}
@@ -27,8 +27,8 @@ public class ManejadorDeErrores {
     public ResponseEntity<ErrorApi> pedidoInvalido(PedidoInvalidoException error) {
         return respuesta(HttpStatus.BAD_REQUEST, error.getMessage());
     }
-    @ExceptionHandler(RecursoNoEncontradoException.class)
-    public ResponseEntity<ErrorApi> noEncontrado(RecursoNoEncontradoException error) {
+    @ExceptionHandler(com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException.class)
+    public ResponseEntity<ErrorApi> noEncontrado(com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException error) {
         return respuesta(HttpStatus.NOT_FOUND, error.getMessage());
     }
     @ExceptionHandler(ConflictoException.class)
