@@ -116,9 +116,6 @@ public class PedidoService {
                 () -> new RecursoNoEncontradoException("Pedido no encontrado: " + id));
     }
 
-    private List<DetallePedido> detallesDe(Pedido pedido) {
-        return detalles.findByPedidoIdOrderById(pedido.getId());
-    }
 
     private PedidoResponse aRespuesta(Pedido pedido, List<DetallePedido> renglones) {
         List<DetallePedidoResponse> respuesta = renglones.stream().map(detalle ->
