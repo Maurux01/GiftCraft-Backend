@@ -62,4 +62,3 @@ public class DetallePedido {
         return precioUnitario;
     }
 }
-

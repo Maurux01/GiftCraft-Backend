@@ -1,6 +1,8 @@
 package com.giftcraft.giftcraft_api.service;
+
 import java.util.List;
 import java.util.Locale;
+
 import org.springframework.stereotype.Service;
 import com.giftcraft.giftcraft_api.dto.UsuarioRequest;
 import com.giftcraft.giftcraft_api.dto.UsuarioResponse;
@@ -9,17 +11,21 @@ import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
 import com.giftcraft.giftcraft_api.model.Usuario;
 import com.giftcraft.giftcraft_api.repository.PedidoRepository;
 import com.giftcraft.giftcraft_api.repository.UsuarioRepository;
+
 @Service
 public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final PedidoRepository pedidos;
+
     public UsuarioService(UsuarioRepository usuarios, PedidoRepository pedidos) {
         this.usuarios = usuarios;
         this.pedidos = pedidos;
     }
+
     public List<UsuarioResponse> listar() {
         return usuarios.findAll().stream().map(this::aRespuesta).toList();
     }
+
     public UsuarioResponse consultar(Integer id) {
         return aRespuesta(obtener(id));
     }
@@ -38,6 +44,7 @@ public class UsuarioService {
         Usuario usuario = new Usuario(datos.nombre().trim(), datos.telefono(), correo);
         return aRespuesta(usuarios.save(usuario));
     }
+
     public UsuarioResponse actualizar(Integer id, UsuarioRequest datos) {
         Usuario usuario = obtener(id);
         String correo = normalizarCorreo(datos.correo());
@@ -47,6 +54,7 @@ public class UsuarioService {
         usuario.actualizar(datos.nombre().trim(), datos.telefono(), correo);
         return aRespuesta(usuarios.save(usuario));
     }
+
     public void eliminar(Integer id) {
         Usuario usuario = obtener(id);
         if (pedidos.existsByUsuarioId(id)) {
@@ -54,13 +62,16 @@ public class UsuarioService {
         }
         usuarios.delete(usuario);
     }
+
     public Usuario obtener(Integer id) {
         return usuarios.findById(id).orElseThrow(
                 () -> new RecursoNoEncontradoException("Usuario no encontrado: " + id));
     }
+
     private String normalizarCorreo(String correo) {
         return correo.trim().toLowerCase(Locale.ROOT);
     }
+
     private UsuarioResponse aRespuesta(Usuario usuario) {
         return new UsuarioResponse(usuario.getId(), usuario.getNombre(),
                 usuario.getTelefono(), usuario.getCorreo());

@@ -1,11 +1,14 @@
 package com.giftcraft.giftcraft_api.model;
+
 import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
 @Entity
 @Table(name = "productos")
 public class Producto {
@@ -27,12 +30,15 @@ public class Producto {
     private String tamanos;
     @Column(nullable = false, columnDefinition = "text")
     private String imagen;
+
     protected Producto() {
     }
+
     public Producto(String nombre, String categoria, String descripcion, BigDecimal precio,
                     String colores, String tamanos, String imagen) {
         actualizar(nombre, categoria, descripcion, precio, colores, tamanos, imagen);
     }
+
     public void actualizar(String nombre, String categoria, String descripcion, BigDecimal precio,
                            String colores, String tamanos, String imagen) {
         this.nombre = nombre;
@@ -43,27 +49,35 @@ public class Producto {
         this.tamanos = tamanos;
         this.imagen = imagen;
     }
+
     public Integer getId() {
         return id;
     }
+
     public String getNombre() {
         return nombre;
     }
+
     public String getCategoria() {
         return categoria;
     }
+
     public String getDescripcion() {
         return descripcion;
     }
+
     public BigDecimal getPrecio() {
         return precio;
     }
+
     public String getColores() {
         return colores;
     }
+
     public String getTamanos() {
         return tamanos;
     }
+
     public String getImagen() {
         return imagen;
     }

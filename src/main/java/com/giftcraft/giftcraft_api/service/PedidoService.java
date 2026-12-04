@@ -1,10 +1,12 @@
 package com.giftcraft.giftcraft_api.service;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.giftcraft.giftcraft_api.dto.DetallePedidoRequest;
@@ -20,6 +22,7 @@ import com.giftcraft.giftcraft_api.model.Producto;
 import com.giftcraft.giftcraft_api.model.Usuario;
 import com.giftcraft.giftcraft_api.repository.DetallePedidoRepository;
 import com.giftcraft.giftcraft_api.repository.PedidoRepository;
+
 @Service
 @Transactional(readOnly = true)
 public class PedidoService {
@@ -35,14 +38,17 @@ public class PedidoService {
         this.usuarios = usuarios;
         this.productos = productos;
     }
+
     public List<PedidoResponse> listar() {
         return pedidos.findAll().stream()
                 .map(pedido -> aRespuesta(pedido, detallesDe(pedido))).toList();
     }
+
     public PedidoResponse consultar(Integer id) {
         Pedido pedido = obtener(id);
         return aRespuesta(pedido, detallesDe(pedido));
     }
+
     @Transactional
     public PedidoResponse crear(PedidoRequest datos) {
         Usuario usuario = usuarios.obtener(datos.usuarioId());
@@ -60,6 +66,7 @@ public class PedidoService {
         Pedido guardado = pedidos.save(pedido);
         return aRespuesta(guardado, detalles.saveAll(renglones));
     }
+
     @Transactional
     public PedidoResponse actualizarEnvio(Integer id, EnvioRequest datos) {
         Pedido pedido = obtener(id);
@@ -67,12 +74,14 @@ public class PedidoService {
         Pedido guardado = pedidos.save(pedido);
         return aRespuesta(guardado, detallesDe(guardado));
     }
+
     @Transactional
     public void eliminar(Integer id) {
         Pedido pedido = obtener(id);
         detalles.deleteAll(detallesDe(pedido));
         pedidos.delete(pedido);
     }
+
     private List<DetallePedido> prepararDetalles(
             Pedido pedido, List<DetallePedidoRequest> datos) {
         List<DetallePedido> renglones = new ArrayList<>();
@@ -90,6 +99,7 @@ public class PedidoService {
         }
         return renglones;
     }
+
     private void verificarVariante(Producto producto, String color, String tamanio) {
         List<String> colores = List.of(producto.getColores().split(","));
         List<String> tamanios = List.of(producto.getTamanos().split(","));
@@ -105,6 +115,7 @@ public class PedidoService {
         return pedidos.findById(id).orElseThrow(
                 () -> new RecursoNoEncontradoException("Pedido no encontrado: " + id));
     }
+
 
     private PedidoResponse aRespuesta(Pedido pedido, List<DetallePedido> renglones) {
         List<DetallePedidoResponse> respuesta = renglones.stream().map(detalle ->
