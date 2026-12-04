@@ -1,51 +1,61 @@
 package com.giftcraft.giftcraft_api.service;
-
-import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.giftcraft.giftcraft_api.dto.LoginRequest;
+import com.giftcraft.giftcraft_api.dto.RegistroRequest;
+import com.giftcraft.giftcraft_api.dto.TokenResponse;
 import com.giftcraft.giftcraft_api.dto.UsuarioRequest;
 import com.giftcraft.giftcraft_api.dto.UsuarioResponse;
 import com.giftcraft.giftcraft_api.excepction.ConflictoException;
+import com.giftcraft.giftcraft_api.excepction.ContrasenaInvalidaException;
+import com.giftcraft.giftcraft_api.excepction.CredencialesInvalidasException;
 import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
 import com.giftcraft.giftcraft_api.model.Usuario;
 import com.giftcraft.giftcraft_api.repository.PedidoRepository;
 import com.giftcraft.giftcraft_api.repository.UsuarioRepository;
-
 @Service
 public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final PedidoRepository pedidos;
-
-    public UsuarioService(UsuarioRepository usuarios, PedidoRepository pedidos) {
+    private final PasswordEncoder codificador;
+    private final TokenService tokens;
+    public UsuarioService(UsuarioRepository usuarios, PedidoRepository pedidos, PasswordEncoder codificador, TokenService tokens) {
         this.usuarios = usuarios;
         this.pedidos = pedidos;
+        this.codificador = codificador;
+        this.tokens = tokens;
     }
-
-    public List<UsuarioResponse> listar() {
-        return usuarios.findAll().stream().map(this::aRespuesta).toList();
-    }
-
-    public UsuarioResponse consultar(Integer id) {
-        return aRespuesta(obtener(id));
-    }
-    public UsuarioResponse login(String correo) {
-        String normalizado = normalizarCorreo(correo);
-        return usuarios.findByCorreo(normalizado)
-                .map(this::aRespuesta)
-                .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "Correo no registrado: " + normalizado));
-    }
-    public UsuarioResponse crear(UsuarioRequest datos) {
+    public UsuarioResponse registrar(RegistroRequest datos) {
+        if (superaLimiteDeBCrypt(datos.contrasena())) {
+            throw new ContrasenaInvalidaException();
+        }
         String correo = normalizarCorreo(datos.correo());
         if (usuarios.existsByCorreo(correo)) {
             throw new ConflictoException("El correo ya está registrado.");
         }
-        Usuario usuario = new Usuario(datos.nombre().trim(), datos.telefono(), correo);
+        String hash = codificador.encode(datos.contrasena());
+        Usuario usuario = new Usuario(datos.nombre().trim(), datos.telefono(), correo, hash);
         return aRespuesta(usuarios.save(usuario));
     }
-
-    public UsuarioResponse actualizar(Integer id, UsuarioRequest datos) {
+    public TokenResponse login(LoginRequest datos) {
+        if (superaLimiteDeBCrypt(datos.contrasena())) {
+            throw new CredencialesInvalidasException();
+        }
+        Usuario usuario = usuarios.findByCorreo(normalizarCorreo(datos.correo()))
+                .orElseThrow(CredencialesInvalidasException::new);
+        if (!codificador.matches(datos.contrasena(), usuario.getContrasenaHash())) {
+            throw new CredencialesInvalidasException();
+        }
+        return new TokenResponse(tokens.generar(usuario));
+    }
+    public UsuarioResponse consultar(Integer id, Integer titularId) {
+        verificarTitular(id, titularId);
+        return aRespuesta(obtener(id));
+    }
+    public UsuarioResponse actualizar(Integer id, Integer titularId, UsuarioRequest datos) {
+        verificarTitular(id, titularId);
         Usuario usuario = obtener(id);
         String correo = normalizarCorreo(datos.correo());
         if (usuarios.existsByCorreoAndIdNot(correo, id)) {
@@ -54,26 +64,30 @@ public class UsuarioService {
         usuario.actualizar(datos.nombre().trim(), datos.telefono(), correo);
         return aRespuesta(usuarios.save(usuario));
     }
-
-    public void eliminar(Integer id) {
+    public void eliminar(Integer id, Integer titularId) {verificarTitular(id, titularId);
         Usuario usuario = obtener(id);
         if (pedidos.existsByUsuarioId(id)) {
             throw new ConflictoException("El usuario tiene pedidos registrados.");
         }
         usuarios.delete(usuario);
     }
-
     public Usuario obtener(Integer id) {
         return usuarios.findById(id).orElseThrow(
                 () -> new RecursoNoEncontradoException("Usuario no encontrado: " + id));
     }
-
+    private void verificarTitular(Integer id, Integer titularId) {
+        if (!id.equals(titularId)) {
+            throw new RecursoNoEncontradoException("Usuario no encontrado: " + id);
+        }
+    }
     private String normalizarCorreo(String correo) {
         return correo.trim().toLowerCase(Locale.ROOT);
     }
-
+    private boolean superaLimiteDeBCrypt(String contrasena) {
+        return contrasena.getBytes(StandardCharsets.UTF_8).length > 72;
+    }
     private UsuarioResponse aRespuesta(Usuario usuario) {
-        return new UsuarioResponse(usuario.getId(), usuario.getNombre(),
-                usuario.getTelefono(), usuario.getCorreo());
+        return new UsuarioResponse(usuario.getId(), usuario.getNombre(), usuario.getTelefono(),
+                usuario.getCorreo(), usuario.getRol());
     }
 }
