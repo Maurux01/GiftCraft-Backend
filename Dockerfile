@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jdk AS construccion
+FROM eclipse-temurin:25-jdk AS construccion
 WORKDIR /app
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -6,7 +6,7 @@ RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
 COPY src src
 RUN ./mvnw -q package -DskipTests
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=construccion /app/target/*.jar app.jar
 EXPOSE 8080
