@@ -5,40 +5,58 @@ sessionId: session-261207-120227-anw7
 # Requirements
 
 ### Objetivo
-Resolver el fallo de `RUN ./mvnw -q package -DskipTests` cuando Docker compila el proyecto con una versión de Java inferior a la requerida.
+Resolver el fallo de arranque en Render donde Hibernate no puede inicializar JPA porque no obtiene metadatos de PostgreSQL, y dejar una secuencia rápida y segura para verificar el despliegue.
 
 ### Alcance
-- Alinear las imágenes de compilación y ejecución del `Dockerfile` con Java 25, que es la versión declarada en `pom.xml` y documentada en el `README.md`.
-- Reconstruir la imagen y comprobar que el JAR se genere y que el runtime de Java de la imagen funcione.
-- No cambiar la versión Java del proyecto ni modificar la lógica de la API.
+- Corregir el formato de configuración de conexión en `src/main/resources/application.properties` y definir las credenciales como variables de entorno de Render.
+- Confirmar los valores de host, puerto, base de datos y usuario en Supabase; no adivinar el formato del usuario ni el puerto del pooler.
+- Revisar los logs completos de la causa anterior al mensaje de Hibernate y verificar el redeploy.
+- No añadir `hibernate.dialect` como sustituto de una conexión válida ni modificar la lógica de negocio.
+- Rotar la contraseña de Supabase porque apareció expuesta en la configuración compartida; no guardarla en el repositorio.
 
-### Criterio de aceptación
-La compilación de la imagen termina sin errores de incompatibilidad de versión Java. Si persiste un fallo distinto, se revisa el mensaje completo de Docker/Maven antes de atribuirlo a Java.
+### Criterios de aceptación
+- Render entrega `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD` con valores correctos y sin espacios accidentales.
+- La URL JDBC contiene únicamente host, puerto y base de datos; usuario y contraseña se configuran por separado.
+- El servicio supera la inicialización de `EntityManagerFactory` y arranca. Si no, el diagnóstico usa el primer `Caused by` anterior al error de dialecto.
 
 # Diseño técnico
 
-### Implementación confirmada
-`pom.xml` establece `<java.version>25</java.version>`, mientras que el `Dockerfile` usa `eclipse-temurin:17-jdk` para compilar y `eclipse-temurin:17-jre` para ejecutar. El `README.md` también pide JDK 25. No hay otra configuración Docker de Java en el repositorio.
+### Estado actual y causa probable
+`src/main/resources/application.properties` define `spring.datasource.url` con credenciales embebidas en la URL y `spring.datasource.password` con un espacio inicial en el valor predeterminado. Las variables `SPRING_DATASOURCE_*` pueden sobrescribir esos valores, así que hay que comprobar también los Environment de Render. No existe un archivo de despliegue de Render en el repositorio; su configuración se administra en el panel de Render.
 
-### Decisión
-Mantener Java 25 como versión del proyecto y cambiar ambas imágenes del `Dockerfile` a `eclipse-temurin:25-jdk` y `eclipse-temurin:25-jre`. Esto evita que Maven reciba un JDK que no puede compilar el nivel configurado y asegura que el runtime pueda ejecutar el bytecode resultante. No se recomienda bajar `java.version` a 17 salvo que exista una necesidad explícita de soportar Java 17.
+El mensaje `Unable to determine Dialect without JDBC metadata` normalmente significa que Hibernate no pudo conectarse para leer los metadatos de PostgreSQL. Es una consecuencia frecuente de URL, usuario, contraseña, host/puerto incorrectos o conectividad; no demuestra por sí solo cuál de ellos falló. Añadir `hibernate.dialect` puede ocultar la autodetección, pero no repara el acceso a la base de datos.
 
-### Validación
-Construir la imagen con `docker build -t giftcraft-api .` y consultar la versión Java del runtime generado con `docker run --rm --entrypoint java giftcraft-api -version`. Si la compilación falla con otro mensaje, usar ese error completo para diagnosticar el siguiente bloqueo.
+### Cambios propuestos
+- En `application.properties`, dejar la URL como `jdbc:postgresql://<host>:<puerto>/<base>` sin usuario ni contraseña y retirar credenciales predeterminadas; usar placeholders obligatorios para `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`.
+- En Render, configurar esas tres variables con los valores copiados de la conexión de Supabase, respetando el tipo de conexión (directa o pooler), puerto, nombre de usuario y contraseña recién rotada. No incluir secretos en logs, commits ni mensajes.
+- Tras el redeploy, buscar en los logs el primer error de conexión anterior al fallo de Hibernate; si continúa, comprobar host/puerto/base, credenciales, SSL y disponibilidad de la conexión de Supabase desde Render.
+
+# Testing
+
+### Validación de despliegue
+- Confirmar en Render que las tres variables están definidas, sin revelar sus valores en capturas o logs.
+- Revisar el log del nuevo deploy y comprobar que la conexión a PostgreSQL y la inicialización de JPA terminan sin error.
+- Si falla, conservar las líneas del primer `Caused by` y del error del driver JDBC; no compartir contraseñas.
 
 # Delivery Steps
 
-### ✓ Step 1: Alinear Java en las etapas Docker
-Las etapas de compilación y ejecución del `Dockerfile` usan Java 25, consistente con `pom.xml`.
+### * Step 1: Separar la configuración JDBC y proteger las credenciales
+`application.properties` deja de depender de una URL con credenciales embebidas o de una contraseña con espacio accidental.
 
-- Cambiar `FROM eclipse-temurin:17-jdk AS construccion` a `FROM eclipse-temurin:25-jdk AS construccion`.
-- Cambiar `FROM eclipse-temurin:17-jre` a `FROM eclipse-temurin:25-jre`.
-- Mantener la versión `<java.version>25</java.version>` de `pom.xml` sin cambios.
+- Ajustar `src/main/resources/application.properties` para que la URL JDBC tenga únicamente host, puerto y base de datos.
+- Usar placeholders sin secretos predeterminados para las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`.
+- Rotar en Supabase la contraseña que quedó expuesta y no incorporarla a archivos versionados.
 
-### ! Step 2: Reconstruir y validar la imagen
-La imagen se construye correctamente y su runtime reporta Java 25.
+###   Step 2: Configurar las variables de conexión en Render
+El servicio de Render recibe los parámetros oficiales de conexión de Supabase por separado.
 
-- Desde la raíz del proyecto, ejecutar `docker build -t giftcraft-api .`.
-- Confirmar que termina la etapa `RUN ./mvnw -q package -DskipTests` y que Maven genera el JAR copiado en la etapa final.
-- Ejecutar `docker run --rm --entrypoint java giftcraft-api -version` y verificar que la versión sea 25.
-- Si el build sigue fallando, revisar y compartir la salida completa; errores de descarga de dependencias, Docker o conexión a la base de datos requieren diagnóstico separado.
+- Copiar desde el panel de Supabase el host, puerto, base, usuario y modo de conexión correctos.
+- Crear o actualizar las tres variables `SPRING_DATASOURCE_*` en el Environment del servicio de Render.
+- Asegurar que la contraseña no tenga espacios añadidos y que la URL siga el formato `jdbc:postgresql://<host>:<puerto>/<base>`.
+
+###   Step 3: Redeploy y verificar la causa si persiste
+El backend arranca con JPA inicializado, o queda identificado el error de conexión concreto.
+
+- Lanzar un nuevo deploy en Render y revisar el log desde el inicio del arranque.
+- Confirmar que desaparece el fallo de `EntityManagerFactory` y que la aplicación queda en estado disponible.
+- Si falla, diagnosticar el primer `Caused by` del driver (URL, autenticación, SSL o red); no añadir el dialecto como arreglo de conectividad.
