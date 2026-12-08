@@ -1,5 +1,6 @@
 package com.giftcraft.giftcraft_api.service;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,12 +51,17 @@ public class UsuarioService {
         }
         return new TokenResponse(tokens.generar(usuario));
     }
-    public UsuarioResponse consultar(Integer id, Integer titularId) {
-        verificarTitular(id, titularId);
+    public List<UsuarioResponse> listar(Integer titularId, boolean esAdmin) {
+        List<Usuario> visibles = esAdmin ? usuarios.findAll() : List.of(obtener(titularId));
+        return visibles.stream().map(this::aRespuesta).toList();
+    }
+    public UsuarioResponse consultar(Integer id, Integer titularId, boolean esAdmin) {
+        verificarAcceso(id, titularId, esAdmin);
         return aRespuesta(obtener(id));
     }
-    public UsuarioResponse actualizar(Integer id, Integer titularId, UsuarioRequest datos) {
-        verificarTitular(id, titularId);
+    public UsuarioResponse actualizar(Integer id, Integer titularId, boolean esAdmin,
+                                      UsuarioRequest datos) {
+        verificarAcceso(id, titularId, esAdmin);
         Usuario usuario = obtener(id);
         String correo = normalizarCorreo(datos.correo());
         if (usuarios.existsByCorreoAndIdNot(correo, id)) {
@@ -64,7 +70,8 @@ public class UsuarioService {
         usuario.actualizar(datos.nombre().trim(), datos.telefono(), correo);
         return aRespuesta(usuarios.save(usuario));
     }
-    public void eliminar(Integer id, Integer titularId) {verificarTitular(id, titularId);
+    public void eliminar(Integer id, Integer titularId, boolean esAdmin) {
+        verificarAcceso(id, titularId, esAdmin);
         Usuario usuario = obtener(id);
         if (pedidos.existsByUsuarioId(id)) {
             throw new ConflictoException("El usuario tiene pedidos registrados.");
@@ -75,8 +82,8 @@ public class UsuarioService {
         return usuarios.findById(id).orElseThrow(
                 () -> new RecursoNoEncontradoException("Usuario no encontrado: " + id));
     }
-    private void verificarTitular(Integer id, Integer titularId) {
-        if (!id.equals(titularId)) {
+    private void verificarAcceso(Integer id, Integer titularId, boolean esAdmin) {
+        if (!esAdmin && !id.equals(titularId)) {
             throw new RecursoNoEncontradoException("Usuario no encontrado: " + id);
         }
     }

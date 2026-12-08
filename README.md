@@ -12,6 +12,7 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 - [Puesta en marcha](#puesta-en-marcha)
 - [Configuración](#configuración)
 - [API REST](#api-rest)
+- [Autenticación (JWT)](#autenticación-jwt)
 - [Documentación interactiva (Swagger)](#documentación-interactiva-swagger)
 - [Ejemplos de uso](#ejemplos-de-uso)
 - [Manejo de errores](#manejo-de-errores)
@@ -28,7 +29,8 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 
 - CRUD de productos con categorías, colores, tallas, precio e imagen.
 - CRUD de usuarios con normalización y unicidad de correo electrónico.
-- Registro de usuarios (`/registro`) y login simplificado por correo (`/login`).
+- Registro de usuarios (`/registro`) y login con correo y contraseña (`/login`) que emite un token JWT.
+- Autenticación stateless con JWT (HS256) y autorización por roles `CLIENTE`/`ADMIN`.
 - Gestión de pedidos con múltiples ítems y validación de variantes.
 - Cálculo automático de subtotal, envío y total por pedido.
 - Actualización de la dirección de envío y eliminación segura de pedidos.
@@ -58,7 +60,7 @@ API REST para la gestión de una tienda de regalos personalizados. El servicio a
 ## Requisitos
 
 - **JDK 25** instalado (`JAVA_HOME` correctamente configurado).
-- **PostgreSQL** accesible en `localhost:5433` con la base de datos `postgres`.
+- **PostgreSQL** accesible (por defecto se usa Supabase) y, en producción, las variables `DB_URL`, `DB_USER` y `DB_PASSWORD`.
 - No es necesario instalar Maven: el repositorio incluye el Maven Wrapper.
 - Opcional: Docker para levantar la base de datos fácilmente.
 
@@ -75,24 +77,27 @@ cd GiftCraft-Backend
 
 ### 2. Preparar PostgreSQL
 
-La configuración actual apunta a:
+La aplicación toma la conexión de las variables `DB_URL`, `DB_USER` y `DB_PASSWORD`. Si no se definen, usa los valores por defecto de `application.properties` (Supabase).
 
-```text
-jdbc:postgresql://localhost:5433/postgres
-usuario: postgres
-password: postgres123
-```
-
-Si tienes Docker disponible, puedes iniciar una instancia compatible con:
+Para desarrollo local puedes levantar PostgreSQL con Docker:
 
 ```bash
 docker run --name giftcraft-db \
   -e POSTGRES_PASSWORD=postgres123 \
-  -p 5433:5432 \
+  -p 5432:5432 \
   -d postgres:16
 ```
 
+y definir las variables:
+
+```bash
+export DB_URL="jdbc:postgresql://localhost:5432/postgres"
+export DB_USER="postgres"
+export DB_PASSWORD="postgres123"
+```
+
 > El esquema se crea/actualiza automáticamente porque `spring.jpa.hibernate.ddl-auto=update`.
+> En producción define también `JWT_SECRETO` (mínimo 32 bytes) y `CORS_ORIGENES`.
 
 ### 3. Ejecutar la aplicación
 
@@ -138,33 +143,41 @@ java -jar target/giftcraft-api-0.0.1-SNAPSHOT.jar --server.port=8081
 
 Las propiedades se encuentran en `src/main/resources/application.properties`.
 
-| Propiedad | Valor actual | Descripción |
-| --- | --- | --- |
-| `spring.application.name` | `giftcraft-api` | Nombre de la aplicación. |
-| `spring.datasource.url` | `jdbc:postgresql://localhost:5433/postgres` | URL de conexión a PostgreSQL. |
-| `spring.datasource.username` | `postgres` | Usuario de la base de datos. |
-| `spring.datasource.password` | `postgres123` | Contraseña de la base de datos. |
-| `spring.jpa.hibernate.ddl-auto` | `update` | Actualiza el esquema al iniciar. |
-| `spring.jpa.show-sql` | `true` | Muestra las sentencias SQL por consola. |
-| `spring.jpa.open-in-view` | `true` | Mantiene la sesión JPA durante el renderizado de la respuesta. |
+| Propiedad | Variable de entorno | Valor por defecto | Descripción |
+| --- | --- | --- | --- |
+| `spring.application.name` | — | `giftcraft-api` | Nombre de la aplicación. |
+| `server.port` | `PORT` | `8080` | Puerto HTTP. |
+| `spring.datasource.url` | `DB_URL` | Supabase configurado | URL de conexión a PostgreSQL. |
+| `spring.datasource.username` | `DB_USER` | Usuario de Supabase | Usuario de la base de datos. |
+| `spring.datasource.password` | `DB_PASSWORD` | Contraseña de Supabase | Contraseña de la base de datos. |
+| `jwt.secreto` | `JWT_SECRETO` | Clave solo para desarrollo | Secreto HS256; mínimo 32 bytes. **En producción debe definirse siempre.** |
+| `jwt.minutos` | `JWT_MINUTOS` | `60` | Vigencia del token en minutos. |
+| `cors.origenes` | `CORS_ORIGENES` | `https://maurux01.github.io` | Orígenes permitidos, separados por coma. Se normalizan a `esquema://host[:puerto]`. |
+| `spring.jpa.hibernate.ddl-auto` | `SPRING_JPA_HIBERNATE_DDL_AUTO` | `update` | Actualiza el esquema al iniciar. |
+| `spring.jpa.show-sql` | `SPRING_JPA_SHOW_SQL` | `true` | Muestra las sentencias SQL por consola. |
+| `spring.jpa.open-in-view` | `SPRING_JPA_OPEN_IN_VIEW` | `false` | Mantiene la sesión JPA durante el renderizado. |
 
-Los valores pueden sobrescribirse con variables de entorno de Spring Boot, sin modificar el archivo:
+Los valores pueden sobrescribirse con variables de entorno, sin modificar el archivo:
 
 **PowerShell:**
 
 ```powershell
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5433/giftcraft"
-$env:SPRING_DATASOURCE_USERNAME = "giftcraft_user"
-$env:SPRING_DATASOURCE_PASSWORD = "cambiar-password"
+$env:DB_URL = "jdbc:postgresql://localhost:5432/giftcraft"
+$env:DB_USER = "giftcraft_user"
+$env:DB_PASSWORD = "cambiar-password"
+$env:JWT_SECRETO = "una-clave-aleatoria-de-al-menos-32-bytes"
+$env:CORS_ORIGENES = "http://localhost:5173,https://maurux01.github.io"
 $env:SPRING_JPA_HIBERNATE_DDL_AUTO = "validate"
 ```
 
 **Bash:**
 
 ```bash
-export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5433/giftcraft"
-export SPRING_DATASOURCE_USERNAME="giftcraft_user"
-export SPRING_DATASOURCE_PASSWORD="cambiar-password"
+export DB_URL="jdbc:postgresql://localhost:5432/giftcraft"
+export DB_USER="giftcraft_user"
+export DB_PASSWORD="cambiar-password"
+export JWT_SECRETO="una-clave-aleatoria-de-al-menos-32-bytes"
+export CORS_ORIGENES="http://localhost:5173,https://maurux01.github.io"
 export SPRING_JPA_HIBERNATE_DDL_AUTO="validate"
 ```
 
@@ -178,38 +191,86 @@ Base URL: `http://localhost:8080`
 
 ### Productos
 
-| Método | Endpoint | Descripción | Respuestas |
-| --- | --- | --- | --- |
-| `GET` | `/api/productos` | Lista todos los productos. | `200 OK` |
-| `GET` | `/api/productos/{id}` | Consulta un producto por ID. | `200 OK`, `404 Not Found` |
-| `POST` | `/api/productos` | Crea un producto. | `201 Created` + cabecera `Location` |
-| `PUT` | `/api/productos/{id}` | Actualiza un producto. | `200 OK`, `404 Not Found` |
-| `DELETE` | `/api/productos/{id}` | Elimina un producto. | `204 No Content`, `404 Not Found`, `409 Conflict` |
+| Método | Endpoint | Descripción | Auth | Respuestas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/productos` | Lista todos los productos. | Público | `200 OK` |
+| `GET` | `/api/productos/{id}` | Consulta un producto por ID. | Público | `200 OK`, `404 Not Found` |
+| `POST` | `/api/productos` | Crea un producto. | `ADMIN` | `201 Created` + cabecera `Location` |
+| `PUT` | `/api/productos/{id}` | Actualiza un producto. | `ADMIN` | `200 OK`, `404 Not Found` |
+| `DELETE` | `/api/productos/{id}` | Elimina un producto. | `ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
 ### Pedidos
 
-| Método | Endpoint | Descripción | Respuestas |
-| --- | --- | --- | --- |
-| `GET` | `/api/pedidos` | Lista todos los pedidos con sus detalles. | `200 OK` |
-| `GET` | `/api/pedidos/{id}` | Consulta un pedido por ID. | `200 OK`, `404 Not Found` |
-| `POST` | `/api/pedidos` | Crea un pedido. | `201 Created` + cabecera `Location` |
-| `PUT` | `/api/pedidos/{id}/envio` | Actualiza ciudad y dirección de envío. | `200 OK`, `404 Not Found` |
-| `DELETE` | `/api/pedidos/{id}` | Elimina el pedido y sus detalles. | `204 No Content`, `404 Not Found` |
+| Método | Endpoint | Descripción | Auth | Respuestas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/pedidos` | Lista los pedidos del usuario; el `ADMIN` ve todos. | `CLIENTE`/`ADMIN` | `200 OK` |
+| `GET` | `/api/pedidos/{id}` | Consulta un pedido propio; el `ADMIN` puede ver cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found` |
+| `POST` | `/api/pedidos` | Crea un pedido para el usuario autenticado. | `CLIENTE` | `201 Created` + cabecera `Location` |
+| `PUT` | `/api/pedidos/{id}/envio` | Actualiza ciudad y dirección de un pedido propio. | `CLIENTE` | `200 OK`, `404 Not Found` |
+| `DELETE` | `/api/pedidos/{id}` | Elimina un pedido propio y sus detalles. | `CLIENTE` | `204 No Content`, `404 Not Found` |
 
 ### Usuarios
 
-| Método | Endpoint | Descripción | Respuestas |
-| --- | --- | --- | --- |
-| `GET` | `/api/usuarios` | Lista todos los usuarios. | `200 OK` |
-| `GET` | `/api/usuarios/{id}` | Consulta un usuario por ID. | `200 OK`, `404 Not Found` |
-| `POST` | `/api/usuarios` | Crea un usuario. | `201 Created` + cabecera `Location` |
-| `POST` | `/registro` | Alias de `POST /api/usuarios` para registrar usuarios. | `201 Created` + cabecera `Location` |
-| `POST` | `/login` | login simplificado: busca el usuario por correo (sin contraseña). | `200 OK`, `404 Not Found` |
-| `POST` | `/api/usuarios/login` | Alias de `/login`. | `200 OK`, `404 Not Found` |
-| `PUT` | `/api/usuarios/{id}` | Actualiza un usuario. | `200 OK`, `404 Not Found`, `409 Conflict` |
-| `DELETE` | `/api/usuarios/{id}` | Elimina un usuario. | `204 No Content`, `404 Not Found`, `409 Conflict` |
+| Método | Endpoint | Descripción | Auth | Respuestas |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/usuarios` | Lista el usuario propio; el `ADMIN` ve todos. | `CLIENTE`/`ADMIN` | `200 OK` |
+| `GET` | `/api/usuarios/{id}` | Consulta un usuario propio; el `ADMIN` puede ver cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found` |
+| `POST` | `/api/usuarios` | Registra un usuario (siempre como `CLIENTE`). | Público | `201 Created` + cabecera `Location` |
+| `POST` | `/registro` | Alias de `POST /api/usuarios`. | Público | `201 Created` + cabecera `Location` |
+| `POST` | `/login` | Valida correo y contraseña y devuelve un JWT. | Público | `200 OK`, `401 Unauthorized` |
+| `POST` | `/api/usuarios/login` | Alias de `/login`. | Público | `200 OK`, `401 Unauthorized` |
+| `PUT` | `/api/usuarios/{id}` | Actualiza un usuario propio; el `ADMIN` puede editar cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found`, `409 Conflict` |
+| `DELETE` | `/api/usuarios/{id}` | Elimina un usuario propio; el `ADMIN` puede eliminar cualquiera. | `CLIENTE`/`ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
 Los repositorios extienden `JpaRepository`, por lo que ya incluyen las operaciones CRUD (`save`, `findById`, `findAll`, `delete`, `deleteById`, `existsById`, `count`) sobre PostgreSQL. Métodos adicionales: `findByCorreo`, `existsByCorreo`, `existsByCorreoAndIdNot`, `findByPedidoIdOrderById` y `existsByProductoId`.
+
+---
+
+## Autenticación (JWT)
+
+### Iniciar sesión
+
+`POST /login` (o `POST /api/usuarios/login`) recibe correo y contraseña:
+
+```bash
+curl -i -X POST https://giftcraft-backend.onrender.com/login \
+  -H "Content-Type: application/json" \
+  -d '{ "correo": "ana@example.com", "contrasena": "mi-clave-segura" }'
+```
+
+Respuesta `200 OK`:
+
+```json
+{ "token": "eyJhbGciOiJIUzI1NiJ9..." }
+```
+
+El token es un JWT firmado con HS256 que contiene `sub` (id del usuario), `rol`, `iat` y `exp`. Dura `JWT_MINUTOS` minutos (60 por defecto) y no se guarda en el servidor: cada petición protegida debe enviarlo así:
+
+```bash
+curl -i https://giftcraft-backend.onrender.com/api/pedidos \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
+```
+
+Si el token falta, está vencido o la firma no es válida, la API responde `401 Unauthorized`. Si el token es válido pero el rol no permite la operación, responde `403 Forbidden`.
+
+### Roles
+
+| Rol | Permisos |
+| --- | --- |
+| `CLIENTE` | Consultar productos, gestionar sus propios pedidos y consultar/actualizar/eliminar su propia cuenta. |
+| `ADMIN` | Gestionar productos, consultar todos los pedidos y consultar/actualizar/eliminar cualquier usuario. |
+
+El registro asigna siempre el rol `CLIENTE`. Para crear el primer administrador, actualiza la fila directamente en PostgreSQL:
+
+```sql
+UPDATE usuarios SET rol = 'ADMIN' WHERE correo = 'admin@example.com';
+```
+
+Después de cambiar el rol, el usuario debe iniciar sesión de nuevo para recibir un token con el rol actualizado.
+
+### CORS
+
+`CORS_ORIGENES` acepta uno o varios orígenes separados por coma. Solo se permite el origen (esquema, host y puerto), no la ruta; por ejemplo, para GitHub Pages se usa `https://maurux01.github.io`, no `https://maurux01.github.io/GiftCraft-frontend/`. La aplicación normaliza automáticamente valores con ruta o barra final.
 
 ---
 
@@ -235,7 +296,8 @@ curl -i -X POST http://localhost:8080/registro \
   -d '{
     "nombre": "Ana Pérez",
     "telefono": "3001234567",
-    "correo": "ana@example.com"
+    "correo": "ana@example.com",
+    "contrasena": "mi-clave-segura"
   }'
 ```
 
@@ -246,25 +308,35 @@ Respuesta `201 Created` (el `Location` apunta a `/api/usuarios/{id}`):
   "id": 1,
   "nombre": "Ana Pérez",
   "telefono": "3001234567",
-  "correo": "ana@example.com"
+  "correo": "ana@example.com",
+  "rol": "CLIENTE"
 }
 ```
 
-### Iniciar sesión (simplificado)
+### Iniciar sesión
 
 ```bash
 curl -i -X POST http://localhost:8080/login \
   -H "Content-Type: application/json" \
-  -d '{ "correo": "ana@example.com" }'
+  -d '{ "correo": "ana@example.com", "contrasena": "mi-clave-segura" }'
 ```
 
-Respuesta `200 OK` con los datos del usuario. Si el correo no está registrado, devuelve `404 Not Found`. **Todavía no hay contraseña ni tokens**: ver la sección de mejoras pendientes.
+Respuesta `200 OK` con el token JWT:
+
+```json
+{ "token": "eyJhbGciOiJIUzI1NiJ9..." }
+```
+
+Si las credenciales no son válidas, devuelve `401 Unauthorized`. Consulta [Autenticación (JWT)](#autenticación-jwt) para usar el token.
 
 ### Crear un producto
+
+Requiere un token de un usuario con rol `ADMIN`:
 
 ```bash
 curl -i -X POST http://localhost:8080/api/productos \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token-admin>" \
   -d '{
     "nombre": "Ramo de rosas",
     "categoria": "Plantas",
@@ -293,13 +365,13 @@ Respuesta `201 Created`:
 
 ### Crear un pedido
 
-Requiere que existan un usuario con `id = 1` y un producto con `id = 1` que soporte la variante solicitada.
+Requiere un token de `CLIENTE` y que exista un producto con `id = 1` que soporte la variante solicitada. El pedido se crea para el usuario autenticado; no se envía `usuarioId`.
 
 ```bash
 curl -i -X POST http://localhost:8080/api/pedidos \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token-cliente>" \
   -d '{
-    "usuarioId": 1,
     "ciudadEnvio": "Bogotá",
     "direccionEnvio": "Calle 123 # 45-67",
     "detalles": [
@@ -343,6 +415,7 @@ Respuesta `201 Created`:
 ```bash
 curl -i -X PUT http://localhost:8080/api/pedidos/1/envio \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token-cliente>" \
   -d '{
     "ciudadEnvio": "Medellín",
     "direccionEnvio": "Carrera 50 # 10-25"
@@ -367,7 +440,9 @@ Todas las excepciones controladas se convierten en una respuesta JSON con este f
 | Código | Situación |
 | --- | --- |
 | `400 Bad Request` | JSON inválido, campos que no pasan validación o regla de pedido incumplida. |
-| `404 Not Found` | Producto, usuario o pedido no encontrado, o correo no registrado en `/login`. |
+| `401 Unauthorized` | Token ausente, inválido o expirado; credenciales de login incorrectas. |
+| `403 Forbidden` | Token válido pero el rol no permite la operación. |
+| `404 Not Found` | Producto, usuario o pedido no encontrado, o recurso ajeno consultado sin ser `ADMIN`. |
 | `409 Conflict` | Correo duplicado, recurso asociado a otros registros o restricción de integridad. |
 
 Los errores sin detalles por campo devuelven `"campos": {}`.
@@ -392,8 +467,10 @@ Los errores sin detalles por campo devuelven `"campos": {}`.
 - `nombre`: obligatorio, máximo 50 caracteres.
 - `telefono`: obligatorio, exactamente 10 dígitos.
 - `correo`: obligatorio, formato de email válido, máximo 100 caracteres. Se normaliza a minúsculas y debe ser único.
+- `contrasena`: obligatoria, entre 8 y 72 caracteres; se almacena con BCrypt.
 - No se puede eliminar un usuario que tiene pedidos registrados (`409 Conflict`).
-- `/login` solo valida que el correo exista (login simplificado, sin contraseña ni tokens).
+- `/login` valida correo y contraseña con BCrypt; si fallan, devuelve `401` sin revelar si el correo existe.
+- El registro asigna siempre el rol `CLIENTE`; los administradores se promueven directamente en la base de datos.
 
 ### Pedidos
 
@@ -416,6 +493,7 @@ src/
 ├── main/
 │   ├── java/com/giftcraft/giftcraft_api/
 │   │   ├── GiftcraftApiApplication.java   # Punto de entrada Spring Boot
+│   │   ├── config/                        # Seguridad, CORS y OpenAPI
 │   │   ├── controller/                    # Endpoints REST (productos, pedidos, usuarios)
 │   │   ├── dto/                           # Records de request/response
 │   │   ├── excepction/                    # Excepciones y @RestControllerAdvice
@@ -445,7 +523,11 @@ En Windows:
 .\mvnw.cmd clean test
 ```
 
-Actualmente existe una prueba de carga del contexto de Spring (`contextLoads`). Para ejecutarla, la base de datos configurada debe estar disponible.
+Actualmente existen:
+
+- `CorsConfigTest`: verifica la normalización de orígenes y los métodos/headers permitidos.
+- `UsuarioServiceTest`: verifica que el `ADMIN` accede a cualquier usuario y que un `CLIENTE` no accede a los ajenos.
+- `GiftcraftApiApplicationTests.contextLoads`: prueba de carga del contexto; requiere la base de datos configurada.
 
 ---
 
@@ -453,16 +535,19 @@ Actualmente existe una prueba de carga del contexto de Spring (`contextLoads`). 
 
 Ya completado:
 
-- [x] Exponer los endpoints REST de usuarios en `UsuarioController` (CRUD, `/registro` y `/login` simplificado).
+- [x] Exponer los endpoints REST de usuarios en `UsuarioController` (CRUD, `/registro` y `/login`).
 - [x] Documentar la API con OpenAPI/Swagger (`http://localhost:8080/swagger-ui.html`).
+- [x] Autenticación con JWT (HS256), contraseñas con BCrypt y autorización por roles `CLIENTE`/`ADMIN`.
+- [x] CORS configurable mediante `CORS_ORIGENES`.
+- [x] Coherencia de permisos: el `ADMIN` puede gestionar cualquier usuario y consultar todos los pedidos.
 
 Pendiente:
 
-- [ ] Mover credenciales a variables de entorno o gestor de secretos.
+- [ ] Eliminar el fallback del secreto JWT de desarrollo y las credenciales de ejemplo versionadas.
 - [ ] Incorporar migraciones de esquema (Flyway/Liquibase) y evitar `ddl-auto=update` en producción.
 - [ ] Agregar perfil de pruebas con base de datos en memoria o Testcontainers.
-- [ ] Ampliar la cobertura de pruebas unitarias e integración.
-- [ ] Implementar autenticación/autorización real: `/login` solo valida el correo, sin contraseña ni tokens.
+- [ ] Ampliar la cobertura de pruebas unitarias e integración (incluyendo JWT y autorización).
+- [ ] Añadir refresh tokens/revocación y rate limiting en `/login`.
 - [ ] Añadir paginación y filtros en los listados.
 - [ ] Definir una licencia para el proyecto.
 

@@ -29,13 +29,12 @@ public class UsuarioController {
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @GetMapping("/api/usuarios")
     public List<UsuarioResponse> listar(@AuthenticationPrincipal Jwt jwt) {
-        Integer id = usuarioId(jwt);
-        return List.of(usuarios.consultar(id, id));
+        return usuarios.listar(usuarioId(jwt), esAdmin(jwt));
     }
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @GetMapping("/api/usuarios/{id}")
     public UsuarioResponse consultar(@PathVariable Integer id, @AuthenticationPrincipal Jwt jwt) {
-        return usuarios.consultar(id, usuarioId(jwt));
+        return usuarios.consultar(id, usuarioId(jwt), esAdmin(jwt));
     }
     @PostMapping({"/api/usuarios", "/registro"})
     public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody RegistroRequest datos) {
@@ -51,14 +50,18 @@ public class UsuarioController {
     @PutMapping("/api/usuarios/{id}")
     public UsuarioResponse actualizar(@PathVariable Integer id, @AuthenticationPrincipal Jwt jwt,
 @Valid @RequestBody UsuarioRequest datos) {
-        return usuarios.actualizar(id, usuarioId(jwt), datos);
+        return usuarios.actualizar(id, usuarioId(jwt), esAdmin(jwt), datos);
     }
     @SecurityRequirement(name = OpenApiConfig.BEARER)
     @DeleteMapping("/api/usuarios/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Integer id, @AuthenticationPrincipal Jwt jwt) {
-        usuarios.eliminar(id, usuarioId(jwt));
+        usuarios.eliminar(id, usuarioId(jwt), esAdmin(jwt));
         return ResponseEntity.noContent().build();
-    }private Integer usuarioId(Jwt jwt) {
+    }
+    private Integer usuarioId(Jwt jwt) {
         return Integer.valueOf(jwt.getSubject());
+    }
+    private boolean esAdmin(Jwt jwt) {
+        return "ADMIN".equals(jwt.getClaimAsString("rol"));
     }
 }
