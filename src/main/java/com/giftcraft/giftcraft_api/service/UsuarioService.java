@@ -2,6 +2,7 @@ package com.giftcraft.giftcraft_api.service;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.giftcraft.giftcraft_api.dto.LoginRequest;
@@ -19,7 +20,14 @@ import com.giftcraft.giftcraft_api.repository.PedidoRepository;
 import com.giftcraft.giftcraft_api.repository.UsuarioRepository;
 @Service
 public class UsuarioService {
-    private static final String DOMINIO_ADMIN = "@giftcraft.com";
+    private static final String DOMINIO_INSTITUCIONAL = "@giftcraft.com";
+    // Solo estos correos institucionales pueden existir y son administradores.
+    private static final Set<String> ADMINS_PERMITIDOS = Set.of(
+            "mauro@giftcraft.com",
+            "alexandra@giftcraft.com",
+            "leidy@giftcraft.com",
+            "nataliavillalobos@giftcraft.com"
+    );
     private final UsuarioRepository usuarios;
     private final PedidoRepository pedidos;
     private final PasswordEncoder codificador;
@@ -35,6 +43,7 @@ public class UsuarioService {
             throw new ContrasenaInvalidaException();
         }
         String correo = normalizarCorreo(datos.correo());
+        validarCorreoPermitido(correo);
         if (usuarios.existsByCorreo(correo)) {
             throw new ConflictoException("El correo ya está registrado.");
         }
@@ -47,10 +56,21 @@ public class UsuarioService {
         if (superaLimiteDeBCrypt(datos.contrasena())) {
             throw new CredencialesInvalidasException();
         }
-        Usuario usuario = usuarios.findByCorreo(normalizarCorreo(datos.correo()))
+        String correo = normalizarCorreo(datos.correo());
+        Usuario usuario = usuarios.findByCorreo(correo)
                 .orElseThrow(CredencialesInvalidasException::new);
         if (!codificador.matches(datos.contrasena(), usuario.getContrasenaHash())) {
             throw new CredencialesInvalidasException();
+        }
+        // Defensa extra: un correo institucional no autorizado no puede autenticarse como admin.
+        if (correo.endsWith(DOMINIO_INSTITUCIONAL) && !ADMINS_PERMITIDOS.contains(correo)) {
+            throw new CredencialesInvalidasException();
+        }
+        // Sincroniza el rol por si existiera un registro antiguo inconsistente.
+        Rol rolEsperado = rolDe(correo);
+        if (usuario.getRol() != rolEsperado) {
+            usuario.setRol(rolEsperado);
+            usuarios.save(usuario);
         }
         return new TokenResponse(tokens.generar(usuario));
     }
@@ -67,10 +87,13 @@ public class UsuarioService {
         verificarAcceso(id, titularId, esAdmin);
         Usuario usuario = obtener(id);
         String correo = normalizarCorreo(datos.correo());
+        validarCorreoPermitido(correo);
         if (usuarios.existsByCorreoAndIdNot(correo, id)) {
             throw new ConflictoException("El correo ya está registrado.");
         }
         usuario.actualizar(datos.nombre().trim(), datos.telefono(), correo);
+        // Mantiene el rol consistente con la whitelist (por si cambia el correo).
+        usuario.setRol(rolDe(correo));
         return aRespuesta(usuarios.save(usuario));
     }
     public void eliminar(Integer id, Integer titularId, boolean esAdmin) {
@@ -93,8 +116,13 @@ public class UsuarioService {
     private String normalizarCorreo(String correo) {
         return correo.trim().toLowerCase(Locale.ROOT);
     }
+    private void validarCorreoPermitido(String correo) {
+        if (correo.endsWith(DOMINIO_INSTITUCIONAL) && !ADMINS_PERMITIDOS.contains(correo)) {
+            throw new ConflictoException("Solo los administradores autorizados pueden usar un correo @giftcraft.com.");
+        }
+    }
     private Rol rolDe(String correo) {
-        return correo.endsWith(DOMINIO_ADMIN) ? Rol.ADMIN : Rol.CLIENTE;
+        return ADMINS_PERMITIDOS.contains(correo) ? Rol.ADMIN : Rol.CLIENTE;
     }
     private boolean superaLimiteDeBCrypt(String contrasena) {
         return contrasena.getBytes(StandardCharsets.UTF_8).length > 72;
