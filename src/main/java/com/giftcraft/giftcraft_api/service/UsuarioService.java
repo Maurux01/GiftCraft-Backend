@@ -13,11 +13,13 @@ import com.giftcraft.giftcraft_api.excepction.ConflictoException;
 import com.giftcraft.giftcraft_api.excepction.ContrasenaInvalidaException;
 import com.giftcraft.giftcraft_api.excepction.CredencialesInvalidasException;
 import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
+import com.giftcraft.giftcraft_api.model.Rol;
 import com.giftcraft.giftcraft_api.model.Usuario;
 import com.giftcraft.giftcraft_api.repository.PedidoRepository;
 import com.giftcraft.giftcraft_api.repository.UsuarioRepository;
 @Service
 public class UsuarioService {
+    private static final String DOMINIO_ADMIN = "@giftcraft.com";
     private final UsuarioRepository usuarios;
     private final PedidoRepository pedidos;
     private final PasswordEncoder codificador;
@@ -37,7 +39,8 @@ public class UsuarioService {
             throw new ConflictoException("El correo ya está registrado.");
         }
         String hash = codificador.encode(datos.contrasena());
-        Usuario usuario = new Usuario(datos.nombre().trim(), datos.telefono(), correo, hash);
+        Usuario usuario = new Usuario(datos.nombre().trim(), datos.telefono(), correo, hash,
+                rolDe(correo));
         return aRespuesta(usuarios.save(usuario));
     }
     public TokenResponse login(LoginRequest datos) {
@@ -89,6 +92,9 @@ public class UsuarioService {
     }
     private String normalizarCorreo(String correo) {
         return correo.trim().toLowerCase(Locale.ROOT);
+    }
+    private Rol rolDe(String correo) {
+        return correo.endsWith(DOMINIO_ADMIN) ? Rol.ADMIN : Rol.CLIENTE;
     }
     private boolean superaLimiteDeBCrypt(String contrasena) {
         return contrasena.getBytes(StandardCharsets.UTF_8).length > 72;

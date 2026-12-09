@@ -203,24 +203,24 @@ Base URL: `http://localhost:8080`
 
 | Método | Endpoint | Descripción | Auth | Respuestas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/pedidos` | Lista los pedidos del usuario; el `ADMIN` ve todos. | `CLIENTE`/`ADMIN` | `200 OK` |
-| `GET` | `/api/pedidos/{id}` | Consulta un pedido propio; el `ADMIN` puede ver cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found` |
-| `POST` | `/api/pedidos` | Crea un pedido para el usuario autenticado. | `CLIENTE` | `201 Created` + cabecera `Location` |
-| `PUT` | `/api/pedidos/{id}/envio` | Actualiza ciudad y dirección de un pedido propio. | `CLIENTE` | `200 OK`, `404 Not Found` |
-| `DELETE` | `/api/pedidos/{id}` | Elimina un pedido propio y sus detalles. | `CLIENTE` | `204 No Content`, `404 Not Found` |
+| `GET` | `/api/pedidos` | Lista todos los pedidos. | `ADMIN` | `200 OK` |
+| `GET` | `/api/pedidos/{id}` | Consulta un pedido por ID. | `ADMIN` | `200 OK`, `404 Not Found` |
+| `POST` | `/api/pedidos` | Crea un pedido para el usuario autenticado. | `ADMIN` | `201 Created` + cabecera `Location` |
+| `PUT` | `/api/pedidos/{id}/envio` | Actualiza ciudad y dirección de un pedido. | `ADMIN` | `200 OK`, `404 Not Found` |
+| `DELETE` | `/api/pedidos/{id}` | Elimina un pedido y sus detalles. | `ADMIN` | `204 No Content`, `404 Not Found` |
 
 ### Usuarios
 
 | Método | Endpoint | Descripción | Auth | Respuestas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/usuarios` | Lista el usuario propio; el `ADMIN` ve todos. | `CLIENTE`/`ADMIN` | `200 OK` |
-| `GET` | `/api/usuarios/{id}` | Consulta un usuario propio; el `ADMIN` puede ver cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found` |
-| `POST` | `/api/usuarios` | Registra un usuario (siempre como `CLIENTE`). | Público | `201 Created` + cabecera `Location` |
+| `GET` | `/api/usuarios` | Lista todos los usuarios. | `ADMIN` | `200 OK` |
+| `GET` | `/api/usuarios/{id}` | Consulta un usuario por ID. | `ADMIN` | `200 OK`, `404 Not Found` |
+| `POST` | `/api/usuarios` | Registra un usuario (`@giftcraft.com` → `ADMIN`, resto → `CLIENTE`). | Público | `201 Created` + cabecera `Location` |
 | `POST` | `/registro` | Alias de `POST /api/usuarios`. | Público | `201 Created` + cabecera `Location` |
 | `POST` | `/login` | Valida correo y contraseña y devuelve un JWT. | Público | `200 OK`, `401 Unauthorized` |
 | `POST` | `/api/usuarios/login` | Alias de `/login`. | Público | `200 OK`, `401 Unauthorized` |
-| `PUT` | `/api/usuarios/{id}` | Actualiza un usuario propio; el `ADMIN` puede editar cualquiera. | `CLIENTE`/`ADMIN` | `200 OK`, `404 Not Found`, `409 Conflict` |
-| `DELETE` | `/api/usuarios/{id}` | Elimina un usuario propio; el `ADMIN` puede eliminar cualquiera. | `CLIENTE`/`ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
+| `PUT` | `/api/usuarios/{id}` | Actualiza un usuario. | `ADMIN` | `200 OK`, `404 Not Found`, `409 Conflict` |
+| `DELETE` | `/api/usuarios/{id}` | Elimina un usuario sin pedidos registrados. | `ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
 Los repositorios extienden `JpaRepository`, por lo que ya incluyen las operaciones CRUD (`save`, `findById`, `findAll`, `delete`, `deleteById`, `existsById`, `count`) sobre PostgreSQL. Métodos adicionales: `findByCorreo`, `existsByCorreo`, `existsByCorreoAndIdNot`, `findByPedidoIdOrderById` y `existsByProductoId`.
 
@@ -257,16 +257,18 @@ Si el token falta, está vencido o la firma no es válida, la API responde `401 
 
 | Rol | Permisos |
 | --- | --- |
-| `CLIENTE` | Consultar productos, gestionar sus propios pedidos y consultar/actualizar/eliminar su propia cuenta. |
-| `ADMIN` | Gestionar productos, consultar todos los pedidos y consultar/actualizar/eliminar cualquier usuario. |
+| `CLIENTE` | Consultar el catálogo de productos (`GET /api/productos`). |
+| `ADMIN` | Gestionar productos, pedidos y usuarios (crear, actualizar, eliminar y consultar). |
 
-El registro asigna siempre el rol `CLIENTE`. Para crear el primer administrador, actualiza la fila directamente en PostgreSQL:
+El rol se asigna al registrarse según el correo: si el correo normalizado termina en **`@giftcraft.com`** el usuario es `ADMIN`; cualquier otro dominio (`@gmail.com`, `@hotmail.com`, etc.) recibe el rol `CLIENTE`. El rol no se recalcula al editar el correo.
+
+Si ya existen usuarios `@giftcraft.com` registrados como `CLIENTE`, promuévelos una sola vez con:
 
 ```sql
-UPDATE usuarios SET rol = 'ADMIN' WHERE correo = 'admin@example.com';
+UPDATE usuarios SET rol = 'ADMIN' WHERE lower(correo) LIKE '%@giftcraft.com';
 ```
 
-Después de cambiar el rol, el usuario debe iniciar sesión de nuevo para recibir un token con el rol actualizado.
+También puedes ejecutar el script incluido: [`sql/promover-admins-giftcraft.sql`](sql/promover-admins-giftcraft.sql). Después de cambiar el rol, el usuario debe iniciar sesión de nuevo para recibir un token con el rol actualizado.
 
 ### CORS
 
@@ -365,12 +367,12 @@ Respuesta `201 Created`:
 
 ### Crear un pedido
 
-Requiere un token de `CLIENTE` y que exista un producto con `id = 1` que soporte la variante solicitada. El pedido se crea para el usuario autenticado; no se envía `usuarioId`.
+Requiere un token de `ADMIN` y que exista un producto con `id = 1` que soporte la variante solicitada. El pedido se crea para el usuario autenticado; no se envía `usuarioId`.
 
 ```bash
 curl -i -X POST http://localhost:8080/api/pedidos \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token-cliente>" \
+  -H "Authorization: Bearer <token-admin>" \
   -d '{
     "ciudadEnvio": "Bogotá",
     "direccionEnvio": "Calle 123 # 45-67",
@@ -415,7 +417,7 @@ Respuesta `201 Created`:
 ```bash
 curl -i -X PUT http://localhost:8080/api/pedidos/1/envio \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token-cliente>" \
+  -H "Authorization: Bearer <token-admin>" \
   -d '{
     "ciudadEnvio": "Medellín",
     "direccionEnvio": "Carrera 50 # 10-25"
@@ -470,7 +472,7 @@ Los errores sin detalles por campo devuelven `"campos": {}`.
 - `contrasena`: obligatoria, entre 8 y 72 caracteres; se almacena con BCrypt.
 - No se puede eliminar un usuario que tiene pedidos registrados (`409 Conflict`).
 - `/login` valida correo y contraseña con BCrypt; si fallan, devuelve `401` sin revelar si el correo existe.
-- El registro asigna siempre el rol `CLIENTE`; los administradores se promueven directamente en la base de datos.
+- El registro asigna `ADMIN` si el correo termina en `@giftcraft.com`; el resto de dominios recibe `CLIENTE`. Los administradores existentes pueden promoverse con `sql/promover-admins-giftcraft.sql`.
 
 ### Pedidos
 

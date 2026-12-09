@@ -1,6 +1,7 @@
 package com.giftcraft.giftcraft_api.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.giftcraft.giftcraft_api.dto.RegistroRequest;
 import com.giftcraft.giftcraft_api.dto.UsuarioResponse;
 import com.giftcraft.giftcraft_api.excepction.RecursoNoEncontradoException;
 import com.giftcraft.giftcraft_api.model.Rol;
@@ -56,6 +58,25 @@ class UsuarioServiceTest {
         assertThrows(RecursoNoEncontradoException.class,
                 () -> servicio.eliminar(2, 1, false));
         verify(usuarios, never()).delete(org.mockito.ArgumentMatchers.any());
+    }
+    @Test
+    void registroConDominioGiftcraftAsignaAdmin() {
+        when(codificador.encode("clave-segura")).thenReturn("hash");
+        when(usuarios.existsByCorreo("jefe@giftcraft.com")).thenReturn(false);
+        when(usuarios.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+        UsuarioResponse respuesta = servicio.registrar(
+                new RegistroRequest("Jefe", "3001234567", "Jefe@GiftCraft.com", "clave-segura"));
+        assertEquals(Rol.ADMIN, respuesta.rol());
+        assertEquals("jefe@giftcraft.com", respuesta.correo());
+    }
+    @Test
+    void registroConOtroDominioAsignaCliente() {
+        when(codificador.encode("clave-segura")).thenReturn("hash");
+        when(usuarios.existsByCorreo("ana@gmail.com")).thenReturn(false);
+        when(usuarios.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+        UsuarioResponse respuesta = servicio.registrar(
+                new RegistroRequest("Ana", "3001234567", "ana@gmail.com", "clave-segura"));
+        assertEquals(Rol.CLIENTE, respuesta.rol());
     }
     private Usuario usuario(Integer id) {
         Usuario usuario = mock(Usuario.class);

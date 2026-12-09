@@ -28,9 +28,12 @@ public class Usuario {
     protected Usuario() {
     }
     public Usuario(String nombre, String telefono, String correo, String contrasenaHash) {
+        this(nombre, telefono, correo, contrasenaHash, Rol.CLIENTE);
+    }
+    public Usuario(String nombre, String telefono, String correo, String contrasenaHash, Rol rol) {
         actualizar(nombre, telefono, correo);
         this.contrasenaHash = contrasenaHash;
-        this.rol = Rol.CLIENTE;
+        this.rol = rol;
     }
     public void actualizar(String nombre, String telefono, String correo) {
         this.nombre = nombre;
