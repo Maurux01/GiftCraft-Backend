@@ -152,7 +152,7 @@ Las propiedades se encuentran en `src/main/resources/application.properties`.
 | `spring.datasource.password` | `DB_PASSWORD` | Contraseña de Supabase | Contraseña de la base de datos. |
 | `jwt.secreto` | `JWT_SECRETO` | Clave solo para desarrollo | Secreto HS256; mínimo 32 bytes. **En producción debe definirse siempre.** |
 | `jwt.minutos` | `JWT_MINUTOS` | `60` | Vigencia del token en minutos. |
-| `cors.origenes` | `CORS_ORIGENES` | `https://maurux01.github.io` | Orígenes permitidos, separados por coma. Se normalizan a `esquema://host[:puerto]`. |
+| `cors.origenes` | `CORS_ORIGENES` | GitHub Pages, Vercel y localhost | Orígenes permitidos, separados por coma. Se normalizan a `esquema://host[:puerto]`. Los orígenes publicados del frontend siempre se permiten. |
 | `spring.jpa.hibernate.ddl-auto` | `SPRING_JPA_HIBERNATE_DDL_AUTO` | `update` | Actualiza el esquema al iniciar. |
 | `spring.jpa.show-sql` | `SPRING_JPA_SHOW_SQL` | `true` | Muestra las sentencias SQL por consola. |
 | `spring.jpa.open-in-view` | `SPRING_JPA_OPEN_IN_VIEW` | `false` | Mantiene la sesión JPA durante el renderizado. |
@@ -273,6 +273,14 @@ También puedes ejecutar el script incluido: [`sql/promover-admins-giftcraft.sql
 ### CORS
 
 `CORS_ORIGENES` acepta uno o varios orígenes separados por coma. Solo se permite el origen (esquema, host y puerto), no la ruta; por ejemplo, para GitHub Pages se usa `https://maurux01.github.io`, no `https://maurux01.github.io/GiftCraft-frontend/`. La aplicación normaliza automáticamente valores con ruta o barra final.
+
+Los orígenes publicados del frontend (`https://maurux01.github.io` y `https://giftcraft-drab.vercel.app`) se permiten siempre, incluso si `CORS_ORIGENES` está vacío o mal configurado. Para agregar más orígenes (por ejemplo, un dominio nuevo o un túnel de desarrollo), sepáralos con coma:
+
+```text
+CORS_ORIGENES=https://maurux01.github.io,https://giftcraft-drab.vercel.app,http://localhost:5173
+```
+
+> Si el navegador muestra `Invalid CORS request` o el frontend indica que no pudo hablar con la API, revisa que esta variable en Render no apunte a la URL del backend: debe contener los orígenes del frontend.
 
 ---
 

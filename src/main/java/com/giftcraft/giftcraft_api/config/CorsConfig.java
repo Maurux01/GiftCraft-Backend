@@ -1,7 +1,7 @@
 package com.giftcraft.giftcraft_api.config;
 import java.net.URI;
-import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,11 +10,20 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class CorsConfig {
+    /**
+     * Orígenes publicados del frontend. Siempre se permiten para que la API
+     * siga funcionando aunque CORS_ORIGENES esté vacío o mal configurado.
+     */
+    static final List<String> ORIGENES_CONOCIDOS = List.of(
+            "https://maurux01.github.io",
+            "https://giftcraft-drab.vercel.app");
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${cors.origenes}") String origenes) {
+            @Value("${cors.origenes:}") String origenes) {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOrigins(Arrays.stream(origenes.split(","))
+        configuracion.setAllowedOrigins(Stream.concat(
+                        ORIGENES_CONOCIDOS.stream(),
+                        Stream.of(origenes.split(",")))
                 .map(String::trim)
                 .filter(origen -> !origen.isEmpty())
                 .map(CorsConfig::normalizarOrigen)
