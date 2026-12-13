@@ -1,0 +1,113 @@
+
+/* Colores generales */
+:root {
+    --craft-verde: #5e8a3a;
+    --craft-verde-oscuro: #344b29;
+    --craft-fondo: #f4f5f0;
+    --craft-blanco: #ffffff;
+    --craft-texto: #292929;
+    --craft-secundario: #666666;
+    --craft-borde: #d4d8cd;
+    --craft-error: #ad4545;
+}
+
+/* Fondo general */
+body {
+    margin: 0;
+    background-color: var(--craft-fondo);
+}
+
+/* Barra superior de Swagger */
+.swagger-ui .topbar {
+    background-color: var(--craft-verde-oscuro);
+}
+
+/* Contenedor de error */
+.http-craft-error {
+    margin: 20px 0;
+    padding: 24px;
+    background-color: var(--craft-blanco);
+    border: 1px solid var(--craft-borde);
+    border-left: 5px solid var(--craft-error);
+    border-radius: 8px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Identidad GiftCraft */
+.http-craft-label {
+    display: inline-block;
+    padding: 6px 14px;
+    background-color: var(--craft-verde-oscuro);
+    color: var(--craft-blanco);
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+/* Titulo de error */
+.swagger-ui .http-craft-title {
+    margin: 14px 0 6px;
+    color: var(--craft-error);
+    font-size: 28px;
+    font-weight: 700;
+}
+
+/* Descripcion */
+.swagger-ui .http-craft-description {
+    margin: 8px 0 16px;
+    color: var(--craft-texto);
+    font-size: 15px;
+}
+
+/* Imagen HTTP Craft */
+.http-craft-image {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    height: auto;
+    max-height: 320px;
+    object-fit: contain;
+    margin: 16px auto;
+    border-radius: 6px;
+}
+
+/* Boton de imagen */
+.swagger-ui .http-craft-link {
+    display: inline-block;
+    padding: 10px 18px;
+    background-color: var(--craft-verde);
+    color: var(--craft-blanco);
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: background-color 0.2s ease;
+}
+
+.swagger-ui .http-craft-link:hover {
+    background-color: var(--craft-verde-oscuro);
+    color: var(--craft-blanco);
+}
+
+/* Creditos */
+.swagger-ui .http-craft-footer {
+    margin: 16px 0 0;
+    color: var(--craft-secundario);
+    font-size: 12px;
+}
+
+/* Adaptacion a dispositivos moviles */
+@media (max-width: 576px) {
+    .http-craft-error {
+        padding: 15px;
+    }
+
+    .swagger-ui .http-craft-title {
+        font-size: 22px;
+    }
+
+    .http-craft-image {
+        max-width: 100%;
+    }
+}

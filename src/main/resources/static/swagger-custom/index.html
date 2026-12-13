@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GiftCraft API - Swagger</title>
+    <!-- Estilos originales de Swagger -->
+    <link rel="stylesheet"
+          href="../swagger-ui/swagger-ui.css">
+    <!-- Estilos personalizados -->
+    <link rel="stylesheet"
+          href="swagger-errors.css">
+</head>
+<body>
+    <div id="swagger-ui"></div>
+    <!-- Librerias originales de Swagger -->
+    <script src="../swagger-ui/swagger-ui-bundle.js"></script>
+
+    <script src="../swagger-ui/swagger-ui-standalone-preset.js"></script>
+
+    <!-- Plugin personalizado HTTP Craft -->
+    <script src="swagger-errors.js"></script>
+
+    <!-- Configuracion de Swagger -->
+    <script>
+        window.onload = function () {
+
+            window.ui = SwaggerUIBundle({
+
+                url: "../v3/api-docs",
+
+                dom_id: "#swagger-ui",
+
+                deepLinking: true,
+
+                displayRequestDuration: true,
+
+                persistAuthorization: false,
+
+                operationsSorter: "method",
+
+                validatorUrl: null,
+
+                presets: [
+                    SwaggerUIBundle.presets.apis,
+                    SwaggerUIStandalonePreset
+                ],
+
+                plugins: [
+                    HttpCraftPlugin
+                ],
+
+                layout: "StandaloneLayout"
+
+            });
+        };
+    </script>
+</body>
+</html>

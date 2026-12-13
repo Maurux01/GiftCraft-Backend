@@ -74,7 +74,11 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/errores/{codigo}/imagen"
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/swagger-custom/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**"
                         ).permitAll()
                         .anyRequest().denyAll())
                         .exceptionHandling(errores -> errores
