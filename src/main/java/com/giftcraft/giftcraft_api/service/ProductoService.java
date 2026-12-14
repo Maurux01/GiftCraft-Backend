@@ -1,7 +1,5 @@
 package com.giftcraft.giftcraft_api.service;
 import java.math.BigDecimal;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -122,26 +120,19 @@ public class ProductoService {
     private ProductoResponse aRespuesta(Producto producto) {
         return aRespuesta(producto.getId(), producto.getNombre(), producto.getCategoria(),
                 producto.getDescripcion(), producto.getPrecio(), producto.getColores(),
-                producto.getTamanos());
+                producto.getTamanos(), producto.getImagen(), producto.getImagenesPorColor());
     }
     private ProductoResponse aRespuesta(ProductoCatalogoProjection producto) {
         return aRespuesta(producto.getId(), producto.getNombre(), producto.getCategoria(),
                 producto.getDescripcion(), producto.getPrecio(), producto.getColores(),
-                producto.getTamanos());
+                producto.getTamanos(), producto.getImagen(), producto.getImagenesPorColor());
     }
     private ProductoResponse aRespuesta(Integer id, String nombre, String categoria,
-            String descripcion, BigDecimal precio, String colores, String tamanios) {
+            String descripcion, BigDecimal precio, String colores, String tamanios,
+            String imagen, String imagenesPorColor) {
         List<String> listaColores = List.of(colores.split(","));
-        Map<String, String> imagenes = new LinkedHashMap<>();
-        listaColores.forEach(color -> imagenes.put(color, rutaImagen(id, color)));
         return new ProductoResponse(id, nombre, categoria, descripcion, precio,
-                listaColores, List.of(tamanios.split(",")), rutaImagen(id, null), imagenes);
-    }
-    private String rutaImagen(Integer id, String color) {
-        String ruta = "/api/productos/" + id + "/imagen";
-        if (color != null) {
-            ruta += "?color=" + URLEncoder.encode(color, StandardCharsets.UTF_8);
-        }
-        return ruta;
+                listaColores, List.of(tamanios.split(",")), imagen,
+                deserializarImagenes(imagenesPorColor));
     }
 }

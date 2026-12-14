@@ -10,4 +10,6 @@ public interface ProductoCatalogoProjection {
     BigDecimal getPrecio();
     String getColores();
     String getTamanos();
+    String getImagen();
+    String getImagenesPorColor();
 }

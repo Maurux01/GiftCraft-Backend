@@ -27,15 +27,19 @@ class ProductoServiceTest {
     private final ProductoService servicio = new ProductoService(productos, detalles, objectMapper);
 
     @Test
-    void listarDevuelveRutasDeImagenSinConsultarColumnasBase64() {
+    void listarDevuelveImagenesBase64SinDecodificarlas() {
         ProductoCatalogoProjection producto = productoCatalogo();
+        String imagen = "data:image/png;base64,iVBORw0KGgo=";
+        String imagenColor = "data:image/jpeg;base64,/9j/4AAQ";
+        when(producto.getImagen()).thenReturn(imagen);
+        when(producto.getImagenesPorColor()).thenReturn(
+                "{\"#ff0000\":\"" + imagenColor + "\"}");
         when(productos.listarCatalogo()).thenReturn(List.of(producto));
 
         ProductoResponse respuesta = servicio.listar().getFirst();
 
-        assertEquals("/api/productos/7/imagen", respuesta.imagen());
-        assertEquals("/api/productos/7/imagen?color=%23ff0000",
-                respuesta.imagenesPorColor().get("#ff0000"));
+        assertEquals(imagen, respuesta.imagen());
+        assertEquals(imagenColor, respuesta.imagenesPorColor().get("#ff0000"));
         verify(productos).listarCatalogo();
         verify(productos, never()).findAll();
     }

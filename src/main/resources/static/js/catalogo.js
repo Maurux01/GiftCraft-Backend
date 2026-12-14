@@ -22,17 +22,13 @@
         return elemento;
     }
 
-    function urlImagen(ruta) {
-        return new URL(ruta, `${apiBase}/`).href;
-    }
-
     function crearTarjeta(producto) {
         const tarjeta = document.createElement("article");
         tarjeta.className = "giftcraft-producto";
 
         const imagen = document.createElement("img");
         imagen.className = "giftcraft-producto__imagen";
-        imagen.src = urlImagen(producto.imagen);
+        imagen.src = producto.imagen || "";
         imagen.alt = producto.nombre || "Imagen del producto";
         imagen.loading = "lazy";
         imagen.decoding = "async";
@@ -66,14 +62,14 @@
                     opcion.textContent = color;
                     selectorColor.append(opcion);
                     if (indice === 0) {
-                        imagen.src = urlImagen(ruta);
+                        imagen.src = ruta;
                         imagen.alt = `${producto.nombre || "Producto"} - ${color}`;
                     }
                 });
 
                 selectorColor.addEventListener("change", () => {
                     const color = selectorColor.value;
-                    imagen.src = urlImagen(imagenesPorColor[color]);
+                    imagen.src = imagenesPorColor[color];
                     imagen.alt = `${producto.nombre || "Producto"} - ${color}`;
                 });
                 tarjeta.append(selectorColor);

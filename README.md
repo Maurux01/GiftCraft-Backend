@@ -193,21 +193,21 @@ Base URL: `http://localhost:8080`
 
 | Método | Endpoint | Descripción | Auth | Respuestas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/productos` | Lista el catálogo sin incluir imágenes Base64; `imagen` e `imagenesPorColor` contienen rutas de imagen. | Público | `200 OK` |
-| `GET` | `/api/productos/{id}` | Consulta los datos livianos de un producto. | Público | `200 OK`, `404 Not Found` |
+| `GET` | `/api/productos` | Lista el catálogo con las imágenes Base64 originales en `imagen` e `imagenesPorColor`. | Público | `200 OK` |
+| `GET` | `/api/productos/{id}` | Consulta los datos y las imágenes Base64 del producto. | Público | `200 OK`, `404 Not Found` |
 | `GET` | `/api/productos/{id}/imagen?color=%23ff0000` | Entrega la imagen como archivo; omite `color` para la imagen principal. | Público | `200 OK`, `404 Not Found` |
 | `POST` | `/api/productos` | Crea un producto. | `ADMIN` | `201 Created` + cabecera `Location` |
 | `PUT` | `/api/productos/{id}` | Actualiza un producto. | `ADMIN` | `200 OK`, `404 Not Found` |
 | `DELETE` | `/api/productos/{id}` | Elimina un producto. | `ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
 
-Las imágenes Base64 almacenadas en PostgreSQL se decodifican solo cuando el navegador solicita su ruta. Para cargar el catálogo y renderizarlo en un contenedor, incluye el recurso JavaScript público del backend en la página del frontend:
+El catálogo devuelve las imágenes Base64 almacenadas en PostgreSQL sin decodificarlas; el navegador las asigna directamente a `img.src`. Para cargar el catálogo y renderizarlo en un contenedor, incluye el recurso JavaScript público del backend en la página del frontend:
 
 ```html
 <div data-giftcraft-catalogo></div>
 <script defer src="https://giftcraft-backend.onrender.com/js/catalogo.js"></script>
 ```
 
-El script consulta `/api/productos`, crea una tarjeta por producto, permite cambiar la imagen por color y carga las imágenes de forma diferida. Puedes estilizar las tarjetas desde el CSS del frontend usando las clases `giftcraft-producto` y `giftcraft-producto__*`. Si el backend tiene otro dominio, cambia la URL del `src`; el script obtiene automáticamente de ella la base de la API. Las rutas de imagen aceptan `image/png`, `image/jpeg`, `image/gif`, `image/webp` e `image/avif` guardados como Base64 o como URI `data:image/...;base64,...`.
+El script consulta `/api/productos`, crea una tarjeta por producto y permite cambiar la imagen por color. Puedes estilizar las tarjetas desde el CSS del frontend usando las clases `giftcraft-producto` y `giftcraft-producto__*`. Si el backend tiene otro dominio, cambia la URL del `src`; el script obtiene automáticamente de ella la base de la API. Las imágenes deben estar almacenadas como URI `data:image/...;base64,...` para renderizarse directamente.
 
 ### Pedidos
 
