@@ -62,12 +62,12 @@ class UsuarioServiceTest {
     @Test
     void registroConDominioGiftcraftAsignaAdmin() {
         when(codificador.encode("clave-segura")).thenReturn("hash");
-        when(usuarios.existsByCorreo("jefe@giftcraft.com")).thenReturn(false);
+        when(usuarios.existsByCorreo("mauro@giftcraft.com")).thenReturn(false);
         when(usuarios.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
         UsuarioResponse respuesta = servicio.registrar(
-                new RegistroRequest("Jefe", "3001234567", "Jefe@GiftCraft.com", "clave-segura"));
+                new RegistroRequest("Mauro", "3001234567", "Mauro@GiftCraft.com", "clave-segura"));
         assertEquals(Rol.ADMIN, respuesta.rol());
-        assertEquals("jefe@giftcraft.com", respuesta.correo());
+        assertEquals("mauro@giftcraft.com", respuesta.correo());
     }
     @Test
     void registroConOtroDominioAsignaCliente() {

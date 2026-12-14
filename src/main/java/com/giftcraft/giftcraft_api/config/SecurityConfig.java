@@ -54,10 +54,11 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
                                 "/v3/api-docs", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/js/catalogo.js").permitAll()
                         .requestMatchers(HttpMethod.POST, "/registro", "/api/usuarios",
                                 "/login", "/api/usuarios/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/productos",
-                                "/api/productos/{id}").permitAll()
+                                "/api/productos/{id}", "/api/productos/{id}/imagen").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/productos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/productos/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/productos/{id}").hasRole("ADMIN")

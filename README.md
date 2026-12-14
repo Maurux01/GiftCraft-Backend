@@ -193,11 +193,21 @@ Base URL: `http://localhost:8080`
 
 | Método | Endpoint | Descripción | Auth | Respuestas |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/productos` | Lista todos los productos. | Público | `200 OK` |
-| `GET` | `/api/productos/{id}` | Consulta un producto por ID. | Público | `200 OK`, `404 Not Found` |
+| `GET` | `/api/productos` | Lista el catálogo sin incluir imágenes Base64; `imagen` e `imagenesPorColor` contienen rutas de imagen. | Público | `200 OK` |
+| `GET` | `/api/productos/{id}` | Consulta los datos livianos de un producto. | Público | `200 OK`, `404 Not Found` |
+| `GET` | `/api/productos/{id}/imagen?color=%23ff0000` | Entrega la imagen como archivo; omite `color` para la imagen principal. | Público | `200 OK`, `404 Not Found` |
 | `POST` | `/api/productos` | Crea un producto. | `ADMIN` | `201 Created` + cabecera `Location` |
 | `PUT` | `/api/productos/{id}` | Actualiza un producto. | `ADMIN` | `200 OK`, `404 Not Found` |
 | `DELETE` | `/api/productos/{id}` | Elimina un producto. | `ADMIN` | `204 No Content`, `404 Not Found`, `409 Conflict` |
+
+Las imágenes Base64 almacenadas en PostgreSQL se decodifican solo cuando el navegador solicita su ruta. Para cargar el catálogo y renderizarlo en un contenedor, incluye el recurso JavaScript público del backend en la página del frontend:
+
+```html
+<div data-giftcraft-catalogo></div>
+<script defer src="https://giftcraft-backend.onrender.com/js/catalogo.js"></script>
+```
+
+El script consulta `/api/productos`, crea una tarjeta por producto, permite cambiar la imagen por color y carga las imágenes de forma diferida. Puedes estilizar las tarjetas desde el CSS del frontend usando las clases `giftcraft-producto` y `giftcraft-producto__*`. Si el backend tiene otro dominio, cambia la URL del `src`; el script obtiene automáticamente de ella la base de la API. Las rutas de imagen aceptan `image/png`, `image/jpeg`, `image/gif`, `image/webp` e `image/avif` guardados como Base64 o como URI `data:image/...;base64,...`.
 
 ### Pedidos
 
@@ -215,7 +225,7 @@ Base URL: `http://localhost:8080`
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/usuarios` | Lista todos los usuarios. | `ADMIN` | `200 OK` |
 | `GET` | `/api/usuarios/{id}` | Consulta un usuario por ID. | `ADMIN` | `200 OK`, `404 Not Found` |
-| `POST` | `/api/usuarios` | Registra un usuario (`@giftcraft.com` → `ADMIN`, resto → `CLIENTE`). | Público | `201 Created` + cabecera `Location` |
+| `POST` | `/api/usuarios` | Registra un usuario; solo los cuatro correos permitidos reciben `ADMIN`. | Público | `201 Created` + cabecera `Location` |
 | `POST` | `/registro` | Alias de `POST /api/usuarios`. | Público | `201 Created` + cabecera `Location` |
 | `POST` | `/login` | Valida correo y contraseña y devuelve un JWT. | Público | `200 OK`, `401 Unauthorized` |
 | `POST` | `/api/usuarios/login` | Alias de `/login`. | Público | `200 OK`, `401 Unauthorized` |
@@ -257,15 +267,19 @@ Si el token falta, está vencido o la firma no es válida, la API responde `401 
 
 | Rol | Permisos |
 | --- | --- |
-| `CLIENTE` | Consultar el catálogo de productos (`GET /api/productos`). |
+| `CLIENTE` | Consultar el catálogo y sus imágenes (`GET /api/productos`, `GET /api/productos/{id}/imagen`). |
 | `ADMIN` | Gestionar productos, pedidos y usuarios (crear, actualizar, eliminar y consultar). |
 
-El rol se asigna al registrarse según el correo: si el correo normalizado termina en **`@giftcraft.com`** el usuario es `ADMIN`; cualquier otro dominio (`@gmail.com`, `@hotmail.com`, etc.) recibe el rol `CLIENTE`. El rol no se recalcula al editar el correo.
+El rol se asigna al registrarse según el correo: solo `mauro@giftcraft.com`, `alexandra@giftcraft.com`, `leidy@giftcraft.com` y `nataliavillalobos@giftcraft.com` pueden registrarse con dominio `@giftcraft.com` y reciben el rol `ADMIN`. Los demás dominios (`@gmail.com`, `@hotmail.com`, etc.) reciben el rol `CLIENTE`; otros correos `@giftcraft.com` no están autorizados. El rol se recalcula al editar el correo para mantenerlo acorde con la lista permitida.
 
-Si ya existen usuarios `@giftcraft.com` registrados como `CLIENTE`, promuévelos una sola vez con:
+Si alguno de los cuatro correos permitidos ya existe como `CLIENTE`, promueve únicamente esas cuentas con:
 
 ```sql
-UPDATE usuarios SET rol = 'ADMIN' WHERE lower(correo) LIKE '%@giftcraft.com';
+UPDATE usuarios SET rol = 'ADMIN'
+WHERE lower(correo) IN (
+  'mauro@giftcraft.com', 'alexandra@giftcraft.com',
+  'leidy@giftcraft.com', 'nataliavillalobos@giftcraft.com'
+);
 ```
 
 También puedes ejecutar el script incluido: [`sql/promover-admins-giftcraft.sql`](sql/promover-admins-giftcraft.sql). Después de cambiar el rol, el usuario debe iniciar sesión de nuevo para recibir un token con el rol actualizado.
@@ -480,7 +494,7 @@ Los errores sin detalles por campo devuelven `"campos": {}`.
 - `contrasena`: obligatoria, entre 8 y 72 caracteres; se almacena con BCrypt.
 - No se puede eliminar un usuario que tiene pedidos registrados (`409 Conflict`).
 - `/login` valida correo y contraseña con BCrypt; si fallan, devuelve `401` sin revelar si el correo existe.
-- El registro asigna `ADMIN` si el correo termina en `@giftcraft.com`; el resto de dominios recibe `CLIENTE`. Los administradores existentes pueden promoverse con `sql/promover-admins-giftcraft.sql`.
+- El registro asigna `ADMIN` solo a los cuatro correos de la whitelist; los demás dominios reciben `CLIENTE` y otros correos `@giftcraft.com` no están autorizados. Las cuentas permitidas existentes pueden promoverse con `sql/promover-admins-giftcraft.sql`.
 
 ### Pedidos
 

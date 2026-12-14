@@ -30,17 +30,19 @@ public class Producto {
     private String tamanos;
     @Column(nullable = false, columnDefinition = "text")
     private String imagen;
+    @Column(name = "imagenes_por_color", columnDefinition = "text")
+    private String imagenesPorColor;
 
     protected Producto() {
     }
 
     public Producto(String nombre, String categoria, String descripcion, BigDecimal precio,
-                    String colores, String tamanos, String imagen) {
-        actualizar(nombre, categoria, descripcion, precio, colores, tamanos, imagen);
+                    String colores, String tamanos, String imagen, String imagenesPorColor) {
+        actualizar(nombre, categoria, descripcion, precio, colores, tamanos, imagen, imagenesPorColor);
     }
 
     public void actualizar(String nombre, String categoria, String descripcion, BigDecimal precio,
-                           String colores, String tamanos, String imagen) {
+                           String colores, String tamanos, String imagen, String imagenesPorColor) {
         this.nombre = nombre;
         this.categoria = categoria;
         this.descripcion = descripcion;
@@ -48,6 +50,7 @@ public class Producto {
         this.colores = colores;
         this.tamanos = tamanos;
         this.imagen = imagen;
+        this.imagenesPorColor = imagenesPorColor;
     }
 
     public Integer getId() {
@@ -80,5 +83,9 @@ public class Producto {
 
     public String getImagen() {
         return imagen;
+    }
+
+    public String getImagenesPorColor() {
+        return imagenesPorColor;
     }
 }

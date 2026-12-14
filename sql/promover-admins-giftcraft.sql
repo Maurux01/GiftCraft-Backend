@@ -1,4 +1,4 @@
--- Promueve a ADMIN a los usuarios ya registrados con correo @giftcraft.com.
+-- Promueve a ADMIN solo a las cuatro cuentas incluidas en la whitelist.
 -- Ejecutar una sola vez sobre la base de datos existente:
 --   psql "$DB_URL" -f sql/promover-admins-giftcraft.sql
 --
@@ -7,4 +7,9 @@
 
 UPDATE usuarios
 SET rol = 'ADMIN'
-WHERE lower(correo) LIKE '%@giftcraft.com';
+WHERE lower(correo) IN (
+    'mauro@giftcraft.com',
+    'alexandra@giftcraft.com',
+    'leidy@giftcraft.com',
+    'nataliavillalobos@giftcraft.com'
+);
